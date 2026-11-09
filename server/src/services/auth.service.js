@@ -94,3 +94,7 @@ export async function getUserById(id) {
     const user = await db('users').where({ id }).first();
     return user ? sanitizeUser(user) : null;
 }
+
+export async function getLoginAttempts() {
+    return db('login_attempts').orderBy('created_at', 'desc').limit(50)
+}
