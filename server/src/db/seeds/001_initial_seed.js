@@ -19,13 +19,13 @@ export async function seed(knex) {
     await knex('invite_codes').insert([
         {
             code: 'LOYANA-TRUSTED-01',
-            target_role: 'yuyu',
+            target_role: 'trusted',
             created_by: adminId,
             expires_at: sevenDaysFromNow,
         },
         {
             code: 'LOYANA-FRIEND-01',
-            target_role: 'yoyo',
+            target_role: 'member',
             created_by: adminId,
             expires_at: sevenDaysFromNow,
         },
