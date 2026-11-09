@@ -1,8 +1,26 @@
 import express from 'express';
+import session from 'express-session';
+import authRoutes from './routes/auth.routes.js';
+
 
 const app = express();
 
 app.use(express.json());
+
+app.use(
+    session({
+        secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
+        resave: false,
+        saveUninitialized: false,
+        cookie: {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+        },
+    })
+);
+
 
 app.get('/api/health', (req, res) => {
     res.json({
@@ -11,6 +29,8 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
+
+app.use('/api/auth', authRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
