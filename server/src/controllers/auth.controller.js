@@ -67,6 +67,12 @@ export async function getMe(req, res) {
         return res.status(401).json({ error: 'User not found' });
     }
 
-    return res.status(200).json({ user });
+    return res.status(200).json({ user: req.user });
+
+}
+
+export async function listLoginAttempts(req, res) {
+    const attempts = await authService.getLoginAttempts();
+    return res.status(200).json({ attempts });
 
 }

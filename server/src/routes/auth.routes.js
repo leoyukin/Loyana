@@ -1,11 +1,14 @@
 import { Router } from "express";
 import * as authController from '../controllers/auth.controller.js';
+import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
+import { loginRateLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = Router();
 
 router.post('/register', authController.register);
-router.post('/login', authController.login);
+router.post('/login', loginRateLimiter, authController.login);
 router.post('/logout', authController.logout);
-router.get('/me', authController.getMe);
+router.get('/me', requireAuth, authController.getMe);
+router.get('/login-attempts', requireAuth, requireRole('admin'), authController.listLoginAttempts);
 
 export default router;
