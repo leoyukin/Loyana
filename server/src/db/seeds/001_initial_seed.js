@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 
 export async function seed(knex) {
+    await knex('profiles').del();
     await knex('invite_codes').del();
     await knex('users').del();
 
@@ -12,6 +13,12 @@ export async function seed(knex) {
         username: process.env.ADMIN_USERNAME || 'anakin',
         password_hash: passwordHash,
         role: 'admin',
+    });
+
+    await knex('profiles').insert({
+        user_id: adminId,
+        display_name: process.env.ADMIN_USERNAME || 'anakin',
+        bio: 'Building Loyana zzZ',
     });
 
     const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
