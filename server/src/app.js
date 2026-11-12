@@ -1,6 +1,8 @@
 import express from 'express';
 import session from 'express-session';
 import authRoutes from './routes/auth.routes.js';
+import path from 'path';
+import profileRoutes from './routes/profile.routes.js';
 
 
 const app = express();
@@ -30,10 +32,12 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+app.use('/uploads', express.static(path.resolve('uploads')));
 app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
-})
+});
 
 export default app;

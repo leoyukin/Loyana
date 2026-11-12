@@ -7,3 +7,11 @@ export const loginRateLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
 });
+
+export const profileUpdateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: { error: 'Profile is under cooldown (15mins)' },
+    standardHeaders: true,
+    legacyHeaders: false,
+})
