@@ -43,7 +43,7 @@ function fileFilter(req, file, cb) {
 const upload = multer({
     storage,
     fileFilter,
-    limits: { fileSize: 2 * 1024 * 1024 },
+    limits: { fileSize: 10 * 1024 * 1024 },
 })
 
 export function uploadProfileMedia(req, res, next) {

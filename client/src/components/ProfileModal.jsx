@@ -1,82 +1,240 @@
-export default function ProfileModal({ profileUser, isSelf, onClose, onLogout }) {
+import { useState } from 'react';
+import { updateProfile } from '../api/profile.js';
+async function cropImageFile(file, zoom, posX, posY, outW, outH) {
+    if (file.type === 'image/gif') return file;
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            const baseScale = Math.max(outW / img.width, outH / img.height);
+            const drawW = img.width * baseScale * zoom;
+            const drawH = img.height * baseScale * zoom;
+            const dx = (outW - drawW) / 2 + (posX / 100) * (drawW - outW);
+            const dy = (outH - drawH) / 2 + (posY / 100) * (drawH - outH);
+            ctx.drawImage(img, dx, dy, drawW, drawH);
+            canvas.toBlob((blob) => {
+                resolve(new File([blob], file.name, { type: 'image/png' }));
+            }, 'image/png');
+        };
+        img.src = URL.createObjectURL(file);
+    });
+}
+export default function ProfileModal({ profileUser, canEdit, onClose, onLogout, onProfileSaved }) {
+    const [isEditing, setIsEditing] = useState(false);
+    const [displayName, setDisplayName] = useState('');
+    const [bio, setBio] = useState('');
+    const [avatarFile, setAvatarFile] = useState(null);
+    const [bannerFile, setBannerFile] = useState(null);
+    const [avatarPreview, setAvatarPreview] = useState(null);
+    const [bannerPreview, setBannerPreview] = useState(null);
+    const [avatarZoom, setAvatarZoom] = useState(1);
+    const [avatarPosY, setAvatarPosY] = useState(0);
+    const [bannerZoom, setBannerZoom] = useState(1);
+    const [bannerPosY, setBannerPosY] = useState(0);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
     if (!profileUser) return null;
-
     const initials = profileUser.username.slice(0, 2).toUpperCase();
     const canUseGif = profileUser.role === 'admin' || profileUser.role === 'trusted';
-
+    const activeAvatarUrl = avatarPreview || profileUser.avatarUrl;
+    const activeBannerUrl = bannerPreview || profileUser.bannerUrl;
+    function handleStartEdit() {
+        setDisplayName(profileUser.displayName || profileUser.username || '');
+        setBio(profileUser.bio || '');
+        setAvatarFile(null);
+        setBannerFile(null);
+        setAvatarPreview(null);
+        setBannerPreview(null);
+        setAvatarZoom(1);
+        setAvatarPosY(0);
+        setBannerZoom(1);
+        setBannerPosY(0);
+        setError('');
+        setIsEditing(true);
+    }
+    function handleAvatarChange(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setAvatarFile(file);
+        setAvatarPreview(URL.createObjectURL(file));
+        setAvatarZoom(1);
+        setAvatarPosY(0);
+    }
+    function handleBannerChange(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setBannerFile(file);
+        setBannerPreview(URL.createObjectURL(file));
+        setBannerZoom(1);
+        setBannerPosY(0);
+    }
+    async function handleSave() {
+        setError('');
+        setSaving(true);
+        try {
+            const formData = new FormData();
+            formData.append('displayName', displayName);
+            formData.append('bio', bio);
+            if (avatarFile) {
+                const finalAvatar = await cropImageFile(avatarFile, avatarZoom, 0, avatarPosY, 256, 256);
+                formData.append('avatar', finalAvatar);
+            }
+            if (bannerFile) {
+                const finalBanner = await cropImageFile(bannerFile, bannerZoom, 0, bannerPosY, 640, 220);
+                formData.append('banner', finalBanner);
+            }
+            const data = await updateProfile(formData);
+            onProfileSaved(data.profile);
+            setIsEditing(false);
+            setAvatarPreview(null);
+            setBannerPreview(null);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
     return (
         <div className="modal-backdrop" onClick={onClose}>
             <div className="profile-popover" onClick={(e) => e.stopPropagation()}>
-                {/* Custom Banner from Sketch #2 */}
-                <div
-                    className="room-banner"
-                    style={{ height: '128px', flexDirection: 'column', justifyContent: 'space-between' }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                        <span className="role-pill" style={{ borderColor: 'var(--border-dim)', color: 'var(--accent-warm)' }}>
-                            {canUseGif ? 'GIF PFP/Banner Allowed' : 'Static Banner Only'}
-                        </span>
+                <div className="modal-banner">
+                    {activeBannerUrl && (
+                        <img
+                            src={activeBannerUrl}
+                            alt=""
+                            className="modal-banner-img"
+                            style={{
+                                transform: bannerPreview ? `scale(${bannerZoom}) translateY(${bannerPosY}%)` : undefined,
+                            }}
+                        />
+                    )}
+                    <div className="modal-banner-top">
+                        {isEditing ? (
+                            <label className="role-pill">
+                                + banner {canUseGif ? '(png/jpg/gif)' : '(png/jpg)'}
+                                <input type="file" accept="image/*" onChange={handleBannerChange} hidden />
+                            </label>
+                        ) : (
+                            <span className="role-pill">
+                                {canUseGif ? 'GIF Allowed' : 'Static Only'}
+                            </span>
+                        )}
                         <span
                             className="status-dot"
-                            style={{ position: 'static', background: profileUser.statusColor || 'var(--status-online)' }}
+                            style={{ background: profileUser.statusColor || 'var(--status-online)' }}
                         />
                     </div>
-                    <div style={{ alignSelf: 'flex-end' }}>
+                    <div className="modal-banner-bottom">
                         <span className="role-pill">{profileUser.role}</span>
                     </div>
                 </div>
-                {/* Overlapping PFP + Name / @username Box */}
-                <div style={{ padding: '0 1.5rem 1.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                        <div className="room-icon-overlap" style={{ width: '84px', height: '84px', marginTop: '-26px' }}>
-                            {initials}
-                        </div>
-                        <div
-                            style={{
-                                flex: 1,
-                                background: 'var(--bg-crust)',
-                                border: '1px solid var(--border-dim)',
-                                borderRadius: '8px',
-                                padding: '0.35rem 0.6rem',
-                                fontSize: '0.78rem',
-                            }}
+                <div className="modal-body">
+                    <div className="modal-identity-row">
+                        <label
+                            className={`room-icon-overlap modal-avatar ${isEditing ? 'clickable' : ''}`}
+                            title={isEditing ? 'Click to choose new PFP' : undefined}
                         >
-                            <div style={{ fontWeight: 700 }}>{profileUser.displayName || profileUser.username}</div>
-                            <div style={{ color: 'var(--text-muted)' }}>@{profileUser.username}</div>
+                            {activeAvatarUrl ? (
+                                <img
+                                    src={activeAvatarUrl}
+                                    alt=""
+                                    className="avatar-img"
+                                    style={{
+                                        transform: avatarPreview ? `scale(${avatarZoom}) translateY(${avatarPosY}%)` : undefined,
+                                    }}
+                                />
+                            ) : (
+                                initials
+                            )}
+                            {isEditing && <input type="file" accept="image/*" onChange={handleAvatarChange} hidden />}
+                        </label>
+                        <div className="modal-name-box">
+                            {isEditing ? (
+                                <input
+                                    type="text"
+                                    className="retro-input"
+                                    value={displayName}
+                                    onChange={(e) => setDisplayName(e.target.value)}
+                                    placeholder="Display Name"
+                                />
+                            ) : (
+                                <div><b>{profileUser.displayName || profileUser.username}</b></div>
+                            )}
+                            <div className="server-telemetry">@{profileUser.username}</div>
                         </div>
                     </div>
-                    {/* Small Description Box from Sketch #2 */}
-                    <div
-                        style={{
-                            background: 'var(--bg-crust)',
-                            border: '1px solid var(--border-dim)',
-                            borderRadius: '10px',
-                            padding: '0.75rem',
-                            fontSize: '0.78rem',
-                        }}
-                    >
-                        <p style={{ marginBottom: '0.75rem', lineHeight: 1.4 }}>
-                            {profileUser.bio || 'Cozy late-night Loyana lounge member '}
-                        </p>
-                        <div
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                paddingTop: '0.25rem',
-                                borderTop: '1px solid var(--border-dim)',
-                            }}
-                        >
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.6rem' }}>click outside to close</span>
-                            {isSelf && (
-                                <button
-                                    type="button"
-                                    onClick={onLogout}
-                                    className="switch-mode-btn"
-                                    style={{ borderColor: 'var(--status-error)', color: 'var(--status-error)', padding: '0.25rem 0.5rem' }}
-                                >
-                                    [logout]
-                                </button>
+                    {isEditing && avatarPreview && avatarFile?.type !== 'image/gif' && (
+                        <div className="adjust-box">
+                            <div>PFP Zoom & Vertical Position:</div>
+                            <div className="adjust-sliders">
+                                <input type="range" min="1" max="2.5" step="0.05" value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} />
+                                <input type="range" min="-40" max="40" step="1" value={avatarPosY} onChange={(e) => setAvatarPosY(Number(e.target.value))} />
+                            </div>
+                        </div>
+                    )}
+                    {isEditing && bannerPreview && bannerFile?.type !== 'image/gif' && (
+                        <div className="adjust-box">
+                            <div>Banner Zoom & Vertical Position:</div>
+                            <div className="adjust-sliders">
+                                <input type="range" min="1" max="2.5" step="0.05" value={bannerZoom} onChange={(e) => setBannerZoom(Number(e.target.value))} />
+                                <input type="range" min="-40" max="40" step="1" value={bannerPosY} onChange={(e) => setBannerPosY(Number(e.target.value))} />
+                            </div>
+                        </div>
+                    )}
+                    {error && <div className="error-banner">[! ERROR]: {error}</div>}
+                    <div className="modal-bio-card">
+                        {isEditing ? (
+                            <textarea
+                                className="retro-input modal-bio-textarea"
+                                rows={4}
+                                maxLength={280}
+                                value={bio}
+                                onChange={(e) => setBio(e.target.value)}
+                                placeholder="Write a short bio..."
+                            />
+                        ) : (
+                            <p className="modal-bio-text">
+                                {profileUser.bio || 'Cozy late-night Loyana lounge member'}
+                            </p>
+                        )}
+                        <div className="modal-footer">
+                            {!canEdit ? (
+                                <span className="server-telemetry">click outside to close</span>
+                            ) : isEditing ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="switch-mode-btn"
+                                        onClick={() => {
+                                            setIsEditing(false);
+                                            setAvatarPreview(null);
+                                            setBannerPreview(null);
+                                            setError('');
+                                        }}
+                                    >
+                                        [cancel]
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="enter-btn"
+                                        disabled={saving}
+                                        onClick={handleSave}
+                                    >
+                                        {saving ? 'saving...' : '[save]'}
+                                    </button>
+                                </>
+                            ) : (
+                                <>
+                                    <button type="button" className="switch-mode-btn" onClick={handleStartEdit}>
+                                        [edit profile]
+                                    </button>
+                                    <button type="button" onClick={onLogout} className="switch-mode-btn">
+                                        [logout]
+                                    </button>
+                                </>
                             )}
                         </div>
                     </div>
