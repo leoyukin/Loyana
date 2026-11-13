@@ -1,60 +1,118 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getLoginAttempts, logout } from "../api/auth.js";
 import ProfileModal from "./ProfileModal.jsx";
 import { getProfile } from "../api/profile.js";
-import { UsersIcon, SettingsIcon } from "./Icons.jsx";
-
-const DEMO_FRIENDS = [
-    {
-        id: 901,
-        username: 'shiro_dev',
-        displayName: 'Shiro',
-        role: 'trusted',
-        statusClass: 'status-online',
-        bio: 'Trusted friend'
-    },
-    {
-        id: 902,
-        username: 'sleepy_kuro',
-        displayName: 'kuro',
-        role: 'member',
-        statusClass: 'status-warm',
-        bio: 'Most likely sleeping'
-    },
-];
-
+import {
+    getFriends,
+    getFriendRequests,
+    sendFriendRequest,
+    acceptFriendRequest,
+    rejectFriendRequest,
+} from "../api/friends.js";
+import { UsersIcon, SettingsIcon, UserPlusIcon, BellIcon } from "./Icons.jsx";
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
+    const [friends, setFriends] = useState([]);
+    const [requests, setRequests] = useState([]);
+    const [showFriends, setShowFriends] = useState(false);
+    const [showNotifications, setShowNotifications] = useState(false);
     const [selectedProfile, setSelectedProfile] = useState(null);
     const [canEditModal, setCanEditModal] = useState(false);
     const [attempts, setAttempts] = useState([]);
     const [friendSearch, setFriendSearch] = useState('');
-
+    const [toast, setToast] = useState(null);
+    const toastTimerRef = useRef(null);
+    function showToast(message, type = 'success') {
+        setToast({ message, type });
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+    }
+    async function refreshSocialData() {
+        try {
+            const [friendsData, requestsData] = await Promise.all([
+                getFriends(),
+                getFriendRequests(),
+            ]);
+            setFriends(friendsData.friends);
+            setRequests(requestsData.requests);
+        } catch {
+            // Silence
+        }
+    }
     useEffect(() => {
+        let cancelled = false;
+        function loadSocial() {
+            Promise.all([getFriends(), getFriendRequests()])
+                .then(([friendsData, requestsData]) => {
+                    if (cancelled) return;
+                    setFriends(friendsData.friends);
+                    setRequests(requestsData.requests);
+                })
+                .catch(() => { });
+        }
         getProfile(user.username)
-            .then((data) => setMyProfile(data.profile))
+            .then((data) => {
+                if (!cancelled) setMyProfile(data.profile);
+            })
             .catch(() => { });
         if (user.role === 'admin') {
             getLoginAttempts()
-                .then((data) => setAttempts(data.attempts.slice(0, 4)))
+                .then((data) => {
+                    if (!cancelled) setAttempts(data.attempts.slice(0, 4));
+                })
                 .catch(() => { });
         }
+        loadSocial();
+        const interval = setInterval(loadSocial, 8000);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
     }, [user.username, user.role]);
-
     async function handleLogout() {
         await logout();
         onLogout();
     }
-
+    async function handleAddFriend(e) {
+        e.preventDefault();
+        const username = friendSearch.trim();
+        if (!username) return;
+        try {
+            const data = await sendFriendRequest(username);
+            setFriendSearch('');
+            showToast(data.message, 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+    async function handleAccept(requestId, username) {
+        try {
+            await acceptFriendRequest(requestId);
+            await refreshSocialData();
+            setShowFriends(true);
+            showToast(`Added @${username} as a friend`, 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
+    async function handleReject(requestId) {
+        try {
+            await rejectFriendRequest(requestId);
+            await refreshSocialData();
+            showToast('Friend request declined', 'error');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    }
     const userInitials = user.username.slice(0, 2).toUpperCase();
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
-
     return (
         <div className="hub-outer">
             {/* Top Outer Pill */}
             <div className="hub-topbar">
                 <div className="top-pill top-pill-flush">
-                    loyana // main_hub
+                    ● loyana // main_hub
                     <span className="wave-dot">.</span>
                     <span className="wave-dot">.</span>
                     <span className="wave-dot">.</span>
@@ -63,35 +121,62 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     server: {healthStatus === 'online' ? `online (${uptime}s)` : healthStatus}
                 </span>
             </div>
-
             <div className="hub-layout">
                 {/* Narrow Left Rail */}
                 <div className="left-rail">
                     <div className="rail-section">
-                        <div className="hub-badge" title="Added Friend Hub">
+                        <button
+                            type="button"
+                            className={`icon-box-btn ${showFriends ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setShowFriends((prev) => !prev)}
+                            title="Toggle Friends List"
+                        >
                             <UsersIcon />
-                        </div>
-                        <div className="friend-list-box">
-                            {DEMO_FRIENDS.map((friend) => (
-                                <button
-                                    key={friend.id}
-                                    type="button"
-                                    className={`avatar-circle ${friend.role === 'trusted' ? 'avatar-trusted' : ''}`}
-                                    onClick={() => {
-                                        setCanEditModal(false);
-                                        setSelectedProfile(friend);
-                                    }}
-                                    title={`@${friend.username}`}
-                                >
-                                    {friend.username.slice(0, 2).toUpperCase()}
-                                    <span className={`status-dot ${friend.statusClass}`} />
-                                </button>
-                            ))}
-                        </div>
+                        </button>
+                        {showFriends && (
+                            <div className="friend-list-box">
+                                {friends.length === 0 ? (
+                                    <span className="friends-empty">. . .</span>
+                                ) : (
+                                    friends.map((friend) => (
+                                        <button
+                                            key={friend.id}
+                                            type="button"
+                                            className={`avatar-circle ${friend.role === 'trusted' ? 'avatar-trusted' : ''}`}
+                                            onClick={() => {
+                                                setCanEditModal(false);
+                                                setSelectedProfile(friend);
+                                            }}
+                                            title={`@${friend.username}`}
+                                        >
+                                            {friend.avatarUrl ? (
+                                                <img src={friend.avatarUrl} alt="" draggable="false" className="avatar-img" />
+                                            ) : (
+                                                friend.username.slice(0, 2).toUpperCase()
+                                            )}
+                                            <span className="status-dot status-online" />
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        )}
                     </div>
-
-                    {/* Bottom of Left Rail: Settings + Your Mini PFP + Role Pill */}
+                    {/* Bottom of Left Rail*/}
                     <div className="rail-section">
+                        <button
+                            type="button"
+                            className={`icon-box-btn ${showNotifications ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => {
+                                refreshSocialData();
+                                setShowNotifications(true);
+                            }}
+                            title="Notifications"
+                        >
+                            <BellIcon />
+                            {requests.length > 0 && (
+                                <span className="notif-badge">{requests.length}</span>
+                            )}
+                        </button>
                         <button
                             type="button"
                             className="icon-box-btn"
@@ -122,22 +207,25 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         <span className="role-pill">{user.role}</span>
                     </div>
                 </div>
-
-                {/* Right Main Area: Rooms Window + Bottom Security Audit Log */}
+                {/* Right Main Area*/}
                 <div className="hub-main-col">
                     <div className="rooms-window">
                         <div>
                             <div className="window-header">
-                                <span className="hub-badge">Rooms</span>
-                                <input
-                                    type="text"
-                                    className="retro-input friend-search-input"
-                                    placeholder="search to add friend..."
-                                    value={friendSearch}
-                                    onChange={(e) => setFriendSearch(e.target.value)}
-                                />
+                                <span className="hub-badge">[rooms]</span>
+                                <form className="add-friend-form" onSubmit={handleAddFriend}>
+                                    <input
+                                        type="text"
+                                        className="retro-input friend-search-input"
+                                        placeholder="add friend by username..."
+                                        value={friendSearch}
+                                        onChange={(e) => setFriendSearch(e.target.value)}
+                                    />
+                                    <button type="submit" className="icon-box-btn" title="Send Friend Request">
+                                        <UserPlusIcon />
+                                    </button>
+                                </form>
                             </div>
-
                             {/* Room Cards Grid */}
                             <div className="rooms-grid">
                                 {/* Room Card 1 */}
@@ -154,39 +242,36 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         </div>
                                     </div>
                                 </div>
-
                                 {/* Room Card 2 (Neko Access) */}
                                 <div className={`room-card ${canUseNeko ? 'room-card-neko' : ''}`}>
                                     <div className="room-banner">
                                         <span className="role-pill role-pill-warm">
-                                            {canUseNeko ? '✨ GIF Banner' : '🔒 Restricted'}
+                                            {canUseNeko ? 'GIF Banner' : 'Restricted'}
                                         </span>
                                         <span className="role-pill role-pill-online">● online</span>
                                     </div>
                                     <div className="room-card-body">
-                                        <div className="room-icon-overlap">🦊</div>
+                                        <div className="room-icon-overlap">NK</div>
                                         <div className="room-meta">
                                             <div className="room-title-neko">
-                                                Late Night Lounge (Neko Access)
+                                                Late Night Lounge
                                             </div>
                                             <div className="text-muted">
-                                                {canUseNeko ? 'Virtual Browser Unlocked' : 'Trusted & Admin only'}
+                                                {canUseNeko ? '0/2 active' : 'Trusted & Admin only'}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-
-                        {/* Bottom Right: Create Room Button (Limited to 2 rooms) */}
+                        {/* Bottom Right */}
                         <div className="rooms-footer">
                             <span className="text-muted">limit: max 2 rooms</span>
                             <button type="button" className="switch-mode-btn create-room-btn">
-                                Create Room
+                                Create Room +
                             </button>
                         </div>
                     </div>
-
                     {/* Bottom Security Audit Log Bar (Admin Only!) */}
                     {user.role === 'admin' && (
                         <div className="audit-bar">
@@ -203,7 +288,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                             <b className={a.success ? 'audit-ok' : 'audit-fail'}>
                                                 {a.success ? '[OK]' : '[FAIL]'}
                                             </b>{' '}
-                                            {a.email_attempted} ({a.ip})
+                                            {a.email_attempted} ({a.ip}) ({a.id})
                                         </span>
                                     ))
                                 )}
@@ -212,7 +297,63 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     )}
                 </div>
             </div>
-
+            {/* Notification Center Popup (Tap outside to ignore/close) */}
+            {showNotifications && (
+                <div className="modal-backdrop" onClick={() => setShowNotifications(false)}>
+                    <div className="notif-popover" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[notifications]</span>
+                            <span className="server-telemetry">{requests.length} pending</span>
+                        </div>
+                        <div className="notif-list">
+                            {requests.length === 0 ? (
+                                <p className="notif-empty">No new friend requests.</p>
+                            ) : (
+                                requests.map((reqItem) => (
+                                    <div key={reqItem.requestId} className="notif-item">
+                                        <div className="notif-user">
+                                            <div className="notif-avatar">
+                                                {reqItem.avatarUrl ? (
+                                                    <img src={reqItem.avatarUrl} alt="" className="avatar-img" />
+                                                ) : (
+                                                    reqItem.username.slice(0, 2).toUpperCase()
+                                                )}
+                                            </div>
+                                            <div>
+                                                <div className="room-title">{reqItem.displayName}</div>
+                                                <div className="server-telemetry">@{reqItem.username}</div>
+                                            </div>
+                                        </div>
+                                        <div className="notif-actions">
+                                            <button
+                                                type="button"
+                                                className="enter-btn notif-action-btn"
+                                                onClick={() => handleAccept(reqItem.requestId, reqItem.username)}
+                                            >
+                                                accept
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="switch-mode-btn notif-action-btn"
+                                                onClick={() => handleReject(reqItem.requestId)}
+                                            >
+                                                reject
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+            {/* Toast Message */}
+            {toast && (
+                <div className={`toast-banner ${toast.type === 'error' ? 'toast-error' : 'toast-success'}`}>
+                    {toast.type === 'error' ? '[!] ' : '[OK] '}
+                    {toast.message}
+                </div>
+            )}
             {/* Profile Popover Modal */}
             <ProfileModal
                 key={selectedProfile ? `${selectedProfile.id}-${canEditModal}` : 'closed'}
