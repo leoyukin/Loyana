@@ -4,6 +4,7 @@ import authRoutes from './routes/auth.routes.js';
 import path from 'path';
 import profileRoutes from './routes/profile.routes.js';
 import friendRoutes from './routes/friend.routes.js';
+import presenceRoutes from './routes/presence.routes.js';
 
 
 const app = express();
@@ -43,6 +44,7 @@ app.use('/uploads', express.static(path.resolve('uploads')));
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendRoutes);
+app.use('/api/presence', presenceRoutes);
 
 if (process.env.SERVE_CLIENT === 'true') {
     app.use(express.static(path.resolve('..', 'client', 'dist')));

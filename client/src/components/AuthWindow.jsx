@@ -38,15 +38,11 @@ export default function AuthWindow({ onAuthSuccess }) {
     return (
         <div className="page-center">
 
-            <div className="top-pill">
-                loyana // {isRegister ? 'session_register' : 'session_login'}
-            </div>
-
             <div className="inner-window">
 
                 <div className="window-header">
                     <div className="hub-badge">
-                        [loyana_hub
+                        [loyana // {isRegister ? 'session_register' : 'session_login'}
                         <span className="wave-dot">.</span>
                         <span className="wave-dot">.</span>
                         <span className="wave-dot">.</span>]

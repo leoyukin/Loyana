@@ -1,4 +1,5 @@
 import db from "../db/index.js";
+import { getStatus } from './presence.service.js';
 
 export async function sendFriendRequest(requesterId, rawUsername) {
     const cleanUsername = typeof rawUsername === 'string'
@@ -64,7 +65,7 @@ export async function getFriendsList(userId) {
     const friendIds = rows.map((row) =>
         row.requester_id === userId ? row.recipient_id : row.requester_id
     );
-    return db('users')
+    const friends = await db('users')
         .join('profiles', 'users.id', 'profiles.user_id')
         .whereIn('users.id', friendIds)
         .select(
@@ -76,6 +77,7 @@ export async function getFriendsList(userId) {
             'profiles.avatar_url as avatarUrl',
             'profiles.banner_url as bannerUrl'
         );
+    return friends.map((friend) => ({ ...friend, status: getStatus(friend.id) }));
 }
 
 export async function getIncomingRequests(userId) {

@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { getLoginAttempts, logout } from "../api/auth.js";
 import ProfileModal from "./ProfileModal.jsx";
+import LoadingDots from "./LoadingDots.jsx";
 import { getProfile } from "../api/profile.js";
+import usePresence from "../hooks/usePresence.js";
+
 import {
     getFriends,
     getFriendRequests,
@@ -9,6 +12,7 @@ import {
     acceptFriendRequest,
     rejectFriendRequest,
 } from "../api/friends.js";
+
 import { UsersIcon, SettingsIcon, UserPlusIcon, BellIcon } from "./Icons.jsx";
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -21,6 +25,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [attempts, setAttempts] = useState([]);
     const [friendSearch, setFriendSearch] = useState('');
     const [toast, setToast] = useState(null);
+    const myStatus = usePresence();
     const toastTimerRef = useRef(null);
     function showToast(message, type = 'success') {
         setToast({ message, type });
@@ -107,19 +112,25 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     }
     const userInitials = user.username.slice(0, 2).toUpperCase();
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
+    function getStatus(profile) {
+        if (!profile) return 'offline';
+        if (profile.id === user.id) return myStatus;
+        const live = friends.find((f) => f.id === profile.id);
+        return live?.status || 'offline';
+    }
     return (
         <div className="hub-outer">
             {/* Top Outer Pill */}
             <div className="hub-topbar">
                 <div className="top-pill top-pill-flush">
-                    ● loyana // main_hub
-                    <span className="wave-dot">.</span>
-                    <span className="wave-dot">.</span>
-                    <span className="wave-dot">.</span>
+                    ● loyana // <span className="main_hub">main_hub</span>
+                    <LoadingDots />
                 </div>
-                <span className="server-telemetry">
-                    server: {healthStatus === 'online' ? `online (${uptime}s)` : healthStatus}
-                </span>
+                {user.role === 'admin' && (
+                    <span className="server-telemetry">
+                        server: {healthStatus === 'online' ? `online (${uptime}s)` : healthStatus}
+                    </span>
+                )}
             </div>
             <div className="hub-layout">
                 {/* Narrow Left Rail */}
@@ -142,22 +153,25 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         <button
                                             key={friend.id}
                                             type="button"
-                                            className={`avatar-circle ${friend.role === 'trusted' ? 'avatar-trusted' : ''}`}
+                                            className="avatar-circle"
                                             onClick={() => {
                                                 setCanEditModal(false);
                                                 setSelectedProfile(friend);
                                             }}
                                             title={`@${friend.username}`}
                                         >
+                                            <span className={`status-dot dot-${getStatus(friend)}`} />
+
+
                                             {friend.avatarUrl ? (
                                                 <img src={friend.avatarUrl} alt="" draggable="false" className="avatar-img" />
                                             ) : (
                                                 friend.username.slice(0, 2).toUpperCase()
                                             )}
-                                            <span className="status-dot status-online" />
                                         </button>
                                     ))
                                 )}
+
                             </div>
                         )}
                     </div>
@@ -202,7 +216,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             ) : (
                                 userInitials
                             )}
-                            <span className="status-dot status-online" />
+                            <span className={`status-dot dot-${getStatus(myProfile)}`} />
                         </button>
                         <span className="role-pill">{user.role}</span>
                     </div>
@@ -210,29 +224,29 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                 {/* Right Main Area*/}
                 <div className="hub-main-col">
                     <div className="rooms-window">
-                        <div>
-                            <div className="window-header">
-                                <span className="hub-badge">[rooms]</span>
-                                <form className="add-friend-form" onSubmit={handleAddFriend}>
-                                    <input
-                                        type="text"
-                                        className="retro-input friend-search-input"
-                                        placeholder="add friend by username..."
-                                        value={friendSearch}
-                                        onChange={(e) => setFriendSearch(e.target.value)}
-                                    />
-                                    <button type="submit" className="icon-box-btn" title="Send Friend Request">
-                                        <UserPlusIcon />
-                                    </button>
-                                </form>
-                            </div>
-                            {/* Room Cards Grid */}
+
+                        <div className="window-header">
+                            <span className="hub-badge">● rooms</span>
+                            <form className="add-friend-form" onSubmit={handleAddFriend}>
+                                <input
+                                    type="text"
+                                    className="retro-input friend-search-input"
+                                    placeholder="add friend by username..."
+                                    value={friendSearch}
+                                    onChange={(e) => setFriendSearch(e.target.value)}
+                                />
+                                <button type="submit" className="icon-box-btn" title="Send Friend Request">
+                                    <UserPlusIcon />
+                                </button>
+                            </form>
+                        </div>
+                        {/* Room Cards Grid */}
+                        <div className="rooms-body">
                             <div className="rooms-grid">
                                 {/* Room Card 1 */}
                                 <div className="room-card">
                                     <div className="room-banner">
-                                        <span />
-                                        <span className="role-pill role-pill-muted">offline</span>
+                                        <span className="role-pill-room role-pill-muted">offline</span>
                                     </div>
                                     <div className="room-card-body">
                                         <div className="room-icon-overlap">R1</div>
@@ -243,17 +257,14 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     </div>
                                 </div>
                                 {/* Room Card 2 (Neko Access) */}
-                                <div className={`room-card ${canUseNeko ? 'room-card-neko' : ''}`}>
+                                <div className={`room-card ${canUseNeko ? 'room-card' : ''}`}>
                                     <div className="room-banner">
-                                        <span className="role-pill role-pill-warm">
-                                            {canUseNeko ? 'GIF Banner' : 'Restricted'}
-                                        </span>
-                                        <span className="role-pill role-pill-online">● online</span>
+                                        <span className="role-pill-room role-pill-online">● online</span>
                                     </div>
                                     <div className="room-card-body">
                                         <div className="room-icon-overlap">NK</div>
                                         <div className="room-meta">
-                                            <div className="room-title-neko">
+                                            <div className="room-title">
                                                 Late Night Lounge
                                             </div>
                                             <div className="text-muted">
@@ -264,6 +275,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                 </div>
                             </div>
                         </div>
+
                         {/* Bottom Right */}
                         <div className="rooms-footer">
                             <span className="text-muted">limit: max 2 rooms</span>
@@ -297,7 +309,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     )}
                 </div>
             </div>
-            {/* Notification Center Popup (Tap outside to ignore/close) */}
+            {/* Notification Center Popup */}
             {showNotifications && (
                 <div className="modal-backdrop" onClick={() => setShowNotifications(false)}>
                     <div className="notif-popover" onClick={(e) => e.stopPropagation()}>
@@ -358,6 +370,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             <ProfileModal
                 key={selectedProfile ? `${selectedProfile.id}-${canEditModal}` : 'closed'}
                 profileUser={selectedProfile}
+                status={getStatus(selectedProfile)}
                 canEdit={canEditModal}
                 onClose={() => setSelectedProfile(null)}
                 onLogout={handleLogout}

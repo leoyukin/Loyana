@@ -1,4 +1,5 @@
 import * as authService from '../services/auth.service.js';
+import { clearPresence } from '../services/presence.service.js';
 
 export async function register(req, res) {
     try {
@@ -48,6 +49,7 @@ export async function login(req, res) {
 }
 
 export async function logout(req, res) {
+    clearPresence(req.session.userId);
     req.session.destroy((err) => {
         if (err) {
             return res.status(500).json({ error: 'failed to log out' });
