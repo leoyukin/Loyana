@@ -4,8 +4,9 @@
   --bg-window: #161826;
   --bg-crust: #0a0b12;
   --border-dim: #282c44;
-  --accent-blue: #89b4fa;
-  --accent-lavender: #cba6f7;
+  --accent-blue: #81b1ff;
+  --accent-dim-blue: rgba(128, 177, 255, 0.5);
+  --accent-lavender: #c092f7;
   --accent-warm: #f9e2af;
   --status-online: #a6e3a1;
   --status-error: #f38ba8;
@@ -93,7 +94,7 @@ img,
 /* AuthWindow */
 
 .page-center {
-  min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   justify-content: center;
   align-items: center;
@@ -129,6 +130,10 @@ img,
   border-radius: 12px;
   padding: 1.25rem;
   box-shadow: 0 0 28px rgba(137, 180, 250, 0.12);
+}
+
+.main_hub {
+  color: var(--accent-lavender);
 }
 
 .window-header {
@@ -241,11 +246,12 @@ img,
   background: var(--accent-blue);
   border: none;
   color: var(--bg-crust);
-  padding: 0.55rem 1rem;
-  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  text-transform: lowercase;
   font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 650;
   cursor: pointer;
 }
 
@@ -262,8 +268,7 @@ img,
 /* MainHub + ProfileModal*/
 
 .hub-outer {
-  min-height: 100vh;
-  min-width: 100vw;
+  min-height: 100dvh;
   background: var(--bg-crust);
   padding: 1.15rem;
   position: relative;
@@ -278,10 +283,10 @@ img,
 }
 
 .left-rail {
-  width: 80px;
+  width: 75px;
   background: var(--bg-window);
-  border: 1px solid var(--border-dim);
-  border-radius: 14px;
+  border: 1.5px solid var(--border-dim);
+  border-radius: 16px;
   padding: 0.5rem 0.5rem;
   display: flex;
   flex-direction: column;
@@ -305,11 +310,11 @@ img,
 
 .avatar-circle {
   position: relative;
-  width: 55px;
-  height: 55px;
+  padding: 0.1rem;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: var(--bg-crust);
-  border: 2px solid var(--bg-crust);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -327,26 +332,39 @@ img,
 }
 
 .role-pill {
-  opacity: 0.75;
+  opacity: 0.85;
   background: var(--bg-crust);
   border: 1px solid var(--accent-blue);
   color: var(--accent-blue);
   font-weight: 350;
   font-size: 0.75em;
   padding: 0.25rem 0.25rem;
-  border-radius: 4px;
+  border-radius: 8px;
+}
+
+.role-pill-room {
+  opacity: 0.55;
+  background: var(--bg-crust);
+  border: 1px solid var(--accent-blue);
+  color: var(--accent-blue);
+  font-weight: 350;
+  font-size: 0.65em;
+  padding: 0.35rem 0.35rem;
+  border-radius: 6px;
+  margin-left: auto;
 }
 
 .hub-main-col {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
 }
 
+
 .rooms-window {
   width: 100%;
-  height: 100%;
   flex: 1;
   background: var(--bg-window);
   border: 2.5px solid var(--border-dim);
@@ -355,18 +373,20 @@ img,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  overflow: hidden;
 }
+
 
 .rooms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13.75rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(13.75rem, 100%), 1fr));
   gap: 0.85rem;
 }
 
 .room-card {
-  background: var(--bg-crust);
+  background: var(--bg-stage);
   border: 1px solid var(--border-dim);
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
 }
 
@@ -385,6 +405,15 @@ img,
   display: flex;
   align-items: center;
   gap: 0.45rem;
+}
+
+.rooms-body {
+  flex: 1;
+  background: var(--bg-crust);
+  border: 2.5px solid var(--accent-blue);
+  padding: 0.8rem;
+  box-shadow: inset 0 0 8px var(--accent-dim-blue);
+  border-radius: 22px;
 }
 
 .room-icon-overlap {
@@ -411,24 +440,26 @@ img,
 }
 
 .modal-backdrop {
-  position: absolute;
+  position: fixed;
+  padding: 0.55rem;
   inset: 0;
   background: rgba(10, 11, 18, 0.28);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 20px;
   z-index: 20;
 }
 
 .profile-popover {
   width: 100%;
+  max-height: 96dvh;
   max-width: 400px;
-  background: var(--bg-window);
-  border: 2px solid var(--bg-window);
+  background: var(--bg-page);
+  border: 1.5px solid var(--accent-dim-blue);
   border-radius: 20px;
   overflow: hidden;
+  overflow-y: auto;
   box-shadow: 2px 2px 22px var(--accent-blue);
 }
 
@@ -436,7 +467,7 @@ img,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.25rem;
 }
 
 .server-telemetry {
@@ -456,8 +487,8 @@ img,
   height: 40px;
   background: var(--bg-crust);
   border: 1px solid var(--border-dim);
-  color: var(--accent-blue);
-  border-radius: 12px;
+  color: var(--accent-lavender);
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -479,9 +510,9 @@ img,
 }
 
 .friend-search-input {
-  width: 200px;
+  width: 180px;
   padding: 0.35rem 0.35rem;
-  font-size: 0.65rem;
+  font-size: 0.55rem;
 }
 
 .rooms-footer {
@@ -509,15 +540,15 @@ img,
   flex-wrap: wrap;
   gap: 1rem;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
-/* ProfileModal classes */
+/* ProfileModal */
 .modal-banner {
   height: 112px;
   width: 100%;
   padding: 0.35rem;
   display: flex;
-  border: 1px solid var(--bg-outer);
   flex-direction: column;
   justify-content: space-between;
   position: relative;
@@ -574,8 +605,8 @@ img,
   flex: 1;
   background: var(--bg-crust);
   border: 1px solid var(--border-dim);
-  border-radius: 8px;
-  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  padding: 0.35rem 0.4rem;
   font-size: 0.78rem;
 }
 
@@ -583,7 +614,7 @@ img,
   background: var(--bg-crust);
   border: 1px solid var(--border-dim);
   border-radius: 10px;
-  padding: 0.85rem;
+  padding: 0.75rem;
   font-size: 0.8rem;
 }
 
@@ -711,7 +742,7 @@ img,
 }
 
 .notif-badge {
-  position: absolute;
+  position: fixed;
   top: -5px;
   right: -5px;
   min-width: 26px;
@@ -804,7 +835,7 @@ img,
 }
 
 .toast-banner {
-  position: absolute;
+  position: fixed;
   bottom: 1.25rem;
   right: 1.25rem;
   z-index: 30;
@@ -824,4 +855,91 @@ img,
 .toast-error {
   border: 1px solid var(--status-error);
   color: var(--status-error);
+}
+
+/* Avatar Stat */
+
+.ring {
+  border-style: solid;
+  border-width: 2px;
+  border-radius: 50%;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.ring-online {
+  border-color: var(--status-online);
+  box-shadow: 0 0 20px rgba(70, 128, 65, 0.184);
+}
+
+.ring-away {
+  border-color: var(--accent-warm);
+  box-shadow: 0 0 10px rgba(249, 226, 175, 0.35);
+}
+
+.ring-offline {
+  border-color: #4a4f6a;
+}
+
+.modal-banner .role-pill {
+  opacity: 0.55;
+}
+
+.modal-username {
+  margin-top: 0.2rem;
+  padding-top: 0.4rem;
+  border-top: 2.5px solid var(--bg-outer);
+}
+
+/* loading dots */
+.ps2-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 0.6rem;
+  vertical-align: middle;
+}
+
+.ps2-dots i {
+  width: 3px;
+  height: 3px;
+  background: var(--accent-lavender);
+  opacity: 0.2;
+  animation: ps2-chase 1.2s ease-in-out infinite;
+}
+
+.ps2-dots i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.ps2-dots i:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.ps2-dots i:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+.ps2-dots i:nth-child(5) {
+  animation-delay: 0.48s;
+}
+
+@keyframes ps2-chase {
+
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+    box-shadow: none;
+  }
+
+  25% {
+    opacity: 1;
+    box-shadow: 0 0 8px var(--accent-lavender);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps2-dots i {
+    animation: none;
+    opacity: 0.6;
+  }
 }

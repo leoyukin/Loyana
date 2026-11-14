@@ -22,7 +22,7 @@ async function cropImageFile(file, zoom, posX, posY, outW, outH) {
         img.src = URL.createObjectURL(file);
     });
 }
-export default function ProfileModal({ profileUser, canEdit, onClose, onLogout, onProfileSaved }) {
+export default function ProfileModal({ profileUser, status, canEdit, onClose, onLogout, onProfileSaved }) {
     const [isEditing, setIsEditing] = useState(false);
     const [displayName, setDisplayName] = useState('');
     const [bio, setBio] = useState('');
@@ -112,20 +112,12 @@ export default function ProfileModal({ profileUser, canEdit, onClose, onLogout, 
                         />
                     )}
                     <div className="modal-banner-top">
-                        {isEditing ? (
-                            <label className="role-pill">
+                        {isEditing && (
+                            <label className="role-pill clickable">
                                 + banner {canUseGif ? '(png/jpg/gif)' : '(png/jpg)'}
                                 <input type="file" accept="image/*" onChange={handleBannerChange} hidden />
                             </label>
-                        ) : (
-                            <span className="role-pill">
-                                {canUseGif ? 'GIF Allowed' : 'Static Only'}
-                            </span>
                         )}
-                        <span
-                            className="status-dot"
-                            style={{ background: profileUser.statusColor || 'var(--status-online)' }}
-                        />
                     </div>
                     <div className="modal-banner-bottom">
                         <span className="role-pill">{profileUser.role}</span>
@@ -134,7 +126,7 @@ export default function ProfileModal({ profileUser, canEdit, onClose, onLogout, 
                 <div className="modal-body">
                     <div className="modal-identity-row">
                         <label
-                            className={`room-icon-overlap modal-avatar ${isEditing ? 'clickable' : ''}`}
+                            className={`room-icon-overlap modal-avatar ring ring-${status} ${isEditing ? 'clickable' : ''}`}
                             title={isEditing ? 'Click to choose new PFP' : undefined}
                         >
                             {activeAvatarUrl ? (
@@ -163,7 +155,7 @@ export default function ProfileModal({ profileUser, canEdit, onClose, onLogout, 
                             ) : (
                                 <div><b>{profileUser.displayName || profileUser.username}</b></div>
                             )}
-                            <div className="server-telemetry">@{profileUser.username}</div>
+                            <div className="server-telemetry modal-username">@{profileUser.username}</div>
                         </div>
                     </div>
                     {isEditing && avatarPreview && avatarFile?.type !== 'image/gif' && (
