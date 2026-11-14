@@ -3,6 +3,8 @@ import { getLoginAttempts, logout } from "../api/auth.js";
 import ProfileModal from "./ProfileModal.jsx";
 import LoadingDots from "./LoadingDots.jsx";
 import { getProfile } from "../api/profile.js";
+import usePresence from "../hooks/usePresence.js";
+
 import {
     getFriends,
     getFriendRequests,
@@ -10,6 +12,7 @@ import {
     acceptFriendRequest,
     rejectFriendRequest,
 } from "../api/friends.js";
+
 import { UsersIcon, SettingsIcon, UserPlusIcon, BellIcon } from "./Icons.jsx";
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -22,6 +25,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [attempts, setAttempts] = useState([]);
     const [friendSearch, setFriendSearch] = useState('');
     const [toast, setToast] = useState(null);
+    const myStatus = usePresence();
     const toastTimerRef = useRef(null);
     function showToast(message, type = 'success') {
         setToast({ message, type });
@@ -110,8 +114,9 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
     function getStatus(profile) {
         if (!profile) return 'offline';
-        if (profile.id === user.id) return 'online';
-        return profile.status || 'offline';
+        if (profile.id === user.id) return myStatus;
+        const live = friends.find((f) => f.id === profile.id);
+        return live?.status || 'offline';
     }
     return (
         <div className="hub-outer">
@@ -148,13 +153,16 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         <button
                                             key={friend.id}
                                             type="button"
-                                            className={`avatar-circle ring ring-${getStatus(friend)}`}
+                                            className="avatar-circle"
                                             onClick={() => {
                                                 setCanEditModal(false);
                                                 setSelectedProfile(friend);
                                             }}
                                             title={`@${friend.username}`}
                                         >
+                                            <span className={`status-dot dot-${getStatus(friend)}`} />
+
+
                                             {friend.avatarUrl ? (
                                                 <img src={friend.avatarUrl} alt="" draggable="false" className="avatar-img" />
                                             ) : (
@@ -163,6 +171,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         </button>
                                     ))
                                 )}
+
                             </div>
                         )}
                     </div>
@@ -195,7 +204,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         </button>
                         <button
                             type="button"
-                            className={`avatar-circle ring ring-${getStatus(myProfile)}`}
+                            className="avatar-circle"
                             onClick={() => {
                                 setCanEditModal(false);
                                 setSelectedProfile(myProfile);
@@ -207,6 +216,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             ) : (
                                 userInitials
                             )}
+                            <span className={`status-dot dot-${getStatus(myProfile)}`} />
                         </button>
                         <span className="role-pill">{user.role}</span>
                     </div>
