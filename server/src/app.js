@@ -8,6 +8,12 @@ import friendRoutes from './routes/friend.routes.js';
 
 const app = express();
 
+app.set('trust proxy', 1);
+
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET must be set in production');
+}
+
 app.use(express.json());
 
 app.use(
@@ -38,6 +44,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendRoutes);
 
+if (process.env.SERVE_CLIENT === 'true') {
+    app.use(express.static(path.resolve('..', 'client', 'dist')));
+}
 app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
 });
