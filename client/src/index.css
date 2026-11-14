@@ -387,7 +387,11 @@ img,
 }
 
 .avatar-circle {
-  background: var(--bg-crust);
+  background: linear-gradient(135deg, #252b48 0%, #181c30 100%);
+  color: var(--accent-lavender);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.75rem;
   position: relative;
   width: 50px;
   height: 50px;
@@ -397,6 +401,7 @@ img,
   justify-content: center;
   cursor: pointer;
   border: none;
+  outline: none;
   padding: 0;
 }
 
@@ -1030,5 +1035,73 @@ img,
   .ps2-dots i {
     animation: none;
     opacity: 0.6;
+  }
+}
+
+@media (max-width: 700px) {
+  .hub-outer {
+    padding: 0.6rem;
+  }
+
+  .hub-layout {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .left-rail {
+    position: relative;
+    width: 100%;
+    flex-direction: row;
+    padding: 0.45rem 0.65rem;
+  }
+
+  .rail-section {
+    flex-direction: row;
+    gap: 0.55rem;
+  }
+
+  .friend-list-box {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    right: 0;
+    z-index: 15;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    height: auto;
+    margin-top: 0;
+  }
+
+  .avatar-circle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .room-banner {
+    height: 5.5rem;
+  }
+
+  .rooms-window {
+    padding: 0.8rem;
+  }
+
+  .add-friend-form {
+    flex: 1 1 100%;
+  }
+
+  .friend-search-input {
+    flex: 1;
+    width: auto;
+    font-size: 16px;
+  }
+
+  .notif-item {
+    flex-wrap: wrap;
+  }
+
+  .retro-input,
+  .password-row input {
+    font-size: 16px;
   }
 }
