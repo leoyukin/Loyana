@@ -8,6 +8,7 @@ import {
     deleteSticker,
 } from '../api/rooms.js';
 import LoadingDots from './LoadingDots.jsx';
+import useVoiceChat from '../hooks/useVoiceChat.js';
 
 import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
@@ -54,9 +55,6 @@ export default function RoomSuite({
     const amIStreaming = liveState.activeUsers.some((u) => u.id === user.id && u.streaming);
     const isHoldingNeko = liveState.mode === 'neko' && liveState.controllerId === user.id;
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    // Mic is OFF by default, toggles to MIC ON when clicked
-    const [micOn, setMicOn] = useState(false);
-    const [deafened, setDeafened] = useState(false);
     const [showSelfPip, setShowSelfPip] = useState(true);
     const [lowPowerMode, setLowPowerMode] = useState(false);
     const [virtualUrl, setVirtualUrl] = useState('https://loyana.xyz/watch-party');
@@ -65,6 +63,11 @@ export default function RoomSuite({
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
     const controllerUser = liveState.activeUsers.find((u) => u.id === liveState.controllerId);
+    const { micOn, deafened, toggleMic, toggleDeafen, connection, speaking } = useVoiceChat({
+        socket,
+        roomId: room.id,
+        showToast,
+    });
     useEffect(() => {
         let cancelled = false;
         getRoomMessages(room.id)
@@ -260,13 +263,14 @@ export default function RoomSuite({
                 )}
                 {/* Lounge Connection */}
                 <div className="suite-section">
-                    <div className="suite-section-title">Lounge Connection</div>
+                    <div className="suite-section-title">Lounge Connection <span className="server-telemetry">· voice {connection}</span></div>
                     <div className="suite-roster">
                         {liveState.activeUsers.map((u) => {
                             const uStatus = u.id === user.id ? myStatus : (u.status || 'online');
+                            const isSpeaking = u.id === user.id ? speaking.local : speaking.remote;
                             return (
                                 <div key={u.id} className="suite-roster-card">
-                                    <div className="suite-roster-avatar">
+                                    <div className={`suite-roster-avatar ${isSpeaking ? 'speaking' : ''}`}>
                                         {u.avatarUrl ? (
                                             <img src={u.avatarUrl} alt="" className="avatar-img" />
                                         ) : (
@@ -275,7 +279,14 @@ export default function RoomSuite({
                                         <span className={`status-dot dot-${uStatus}`} />
                                     </div>
                                     <div className="suite-roster-meta">
-                                        <div className="room-title">{u.username}</div>
+                                        <div className="room-title suite-name-row">
+                                            <span>{u.username}</span>
+                                            {isSpeaking && (
+                                                <span className="voice-eq" title="Speaking">
+                                                    <i /><i /><i />
+                                                </span>
+                                            )}
+                                        </div>
                                         <div className="server-telemetry">{u.activity}</div>
                                     </div>
                                     {liveState.mode === 'neko' && liveState.controllerId === u.id && (
@@ -306,13 +317,13 @@ export default function RoomSuite({
                         {amIStreaming ? 'stop streaming' : 'start streaming'}
                     </button>
                 </div>
-                {/* Bottom Hardware Control Dock Wrapped in Background Card (Template Style) */}
+                {/* Bottom Hardware */}
                 <div className="suite-dock-card">
                     <div className="suite-dock">
                         <button
                             type="button"
                             className={`switch-mode-btn suite-dock-btn ${micOn ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => setMicOn((prev) => !prev)}
+                            onClick={toggleMic}
                         >
                             <MicIcon />
                             <span>{micOn ? 'mic on' : 'mic off'}</span>
@@ -320,7 +331,7 @@ export default function RoomSuite({
                         <button
                             type="button"
                             className={`switch-mode-btn suite-dock-btn ${deafened ? 'toast-error' : ''}`}
-                            onClick={() => setDeafened((d) => !d)}
+                            onClick={toggleDeafen}
                         >
                             <HeadphonesIcon />
                             <span>{deafened ? 'deafened' : 'audio'}</span>
