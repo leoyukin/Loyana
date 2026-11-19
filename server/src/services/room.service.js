@@ -3,6 +3,8 @@ import path from 'path';
 import db from '../db/index.js';
 import { getStatus } from './presence.service.js';
 const uploadDir = path.resolve('uploads');
+
+
 async function deleteOldUpload(fileUrl) {
     if (!fileUrl) return;
     const filename = path.basename(fileUrl);
@@ -12,6 +14,28 @@ async function deleteOldUpload(fileUrl) {
 
     }
 }
+
+async function deleteUploadIfUnused(fileUrl) {
+    if (!fileUrl) return;
+    const [inStickers, inMessages] = await Promise.all([
+        db('stickers').where({ file_url: fileUrl }).first(),
+        db('messages').where({ sticker_url: fileUrl }).first(),
+    ]);
+    if (!inStickers && !inMessages) {
+        await deleteOldUpload(fileUrl);
+    }
+
+}
+
+async function purgeExpiredGhostMessages() {
+    const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    await db('messages')
+        .whereNotNull('deleted_at')
+        .andWhere('deleted_at', '<=', threeHoursAgo)
+        .del();
+
+}
+
 export async function verifyRoomMember(userId, roomId) {
     const member = await db('room_members')
         .where({ room_id: roomId, user_id: userId, status: 'accepted' })
@@ -197,6 +221,7 @@ export async function respondToRoomInvite(userId, inviteId, action) {
     return { status: 'rejected' };
 }
 export async function getRoomMessages(userId, roomId) {
+    await purgeExpiredGhostMessages();
     await verifyRoomMember(userId, roomId);
     return db('messages')
         .join('users', 'messages.sender_id', 'users.id')
@@ -210,12 +235,14 @@ export async function getRoomMessages(userId, roomId) {
             'messages.content',
             'messages.sticker_url as stickerUrl',
             'messages.created_at as createdAt',
+            'messages.deleted_at as deletedAt',
             'users.username',
             'profiles.display_name as displayName',
             'profiles.avatar_url as avatarUrl'
         );
 }
 export async function createRoomMessage(userId, roomId, { content, stickerUrl }) {
+    await purgeExpiredGhostMessages();
     await verifyRoomMember(userId, roomId);
     const cleanContent = typeof content === 'string' ? content.trim() : '';
     if (!cleanContent && !stickerUrl) {
@@ -240,12 +267,48 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl })
             'messages.content',
             'messages.sticker_url as stickerUrl',
             'messages.created_at as createdAt',
+            'messages.deleted_at as deletedAt',
             'users.username',
             'profiles.display_name as displayName',
             'profiles.avatar_url as avatarUrl'
         )
         .first();
 }
+
+export async function softDeleteMessage(userId, messageId) {
+    const msg = await db('messages').where({ id: messageId }).first();
+    if (!msg) {
+        const err = new Error('Message not found');
+        err.status = 404;
+        throw err;
+    }
+    if (msg.sender_id !== userId) {
+        const err = new Error('You can only delete your own messages');
+        err.status = 403;
+        throw err;
+    }
+
+    const deletedAt = new Date().toISOString();
+    const oldStickerUrl = msg.sticker_url;
+
+    await db('messages')
+        .where({ id: messageId })
+        .update({
+            content: null,
+            sticker_url: null,
+            deleted_at: deletedAt,
+        });
+
+    await deleteUploadIfUnused(oldStickerUrl);
+
+    return {
+        id: msg.id,
+        roomId: msg.room_id,
+        deletedAt,
+    }
+
+}
+
 export async function listUserStickers(userId) {
     return db('stickers')
         .where({ user_id: userId })
@@ -278,7 +341,7 @@ export async function deleteSticker(userId, stickerId) {
         err.status = 404;
         throw err;
     }
-    await deleteOldUpload(sticker.file_url);
     await db('stickers').where({ id: stickerId }).del();
+    await deleteUploadIfUnused(sticker.file_url);
     return { deleted: true };
 }

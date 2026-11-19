@@ -1762,3 +1762,39 @@ img,
     height: 8px;
   }
 }
+
+
+.suite-chat-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.suite-tool-btn {
+  width: 32px;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.suite-msg-wrap {
+  position: relative;
+}
+
+.suite-msg-del-btn {
+  top: -6px;
+  right: -6px;
+}
+
+.suite-msg-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px dashed var(--border-dim);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-style: italic;
+  opacity: 0.75;
+}

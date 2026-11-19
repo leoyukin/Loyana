@@ -241,6 +241,15 @@ export function initSocketServer(httpServer) {
             }
         });
 
+        socket.on('chat:delete', async ({ messageId }) => {
+            try {
+                const deleted = await roomService.softDeleteMessage(user.id, Number(messageId));
+                io.to(`room:${deleted.roomId}`).emit('chat:message_deleted', deleted);
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        });
+
         socket.on('disconnect', () => {
             leaveCurrentRoom();
         });
