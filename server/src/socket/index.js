@@ -74,6 +74,7 @@ export function initSocketServer(httpServer) {
             currentRoomId = null;
 
             socket.leave(`room:${roomId}`);
+            socket.to(`room:${roomId}`).emit('voice:peer-left', { userId: user.id });
             const state = liveRooms.get(roomId);
             if (state) {
                 state.users.delete(user.id);
@@ -112,6 +113,9 @@ export function initSocketServer(httpServer) {
                     activity: 'in lounge',
                     streaming: false,
                 });
+                const otherIds = Array.from(state.users.keys()).filter((id) => id !== user.id);
+                socket.emit('voice:peers', { roomId: numericRoomId, peerIds: otherIds });
+
                 io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
                 io.emit('rooms:counts', getAllActiveCounts());
             } catch (err) {
@@ -123,6 +127,22 @@ export function initSocketServer(httpServer) {
             if (currentRoomId) {
                 io.to(`room:${currentRoomId}`).emit('room:state', serializeRoomState(currentRoomId));
             }
+        });
+
+        socket.on('voice:signal', ({ roomId, data }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            if (!data || typeof data !== 'object') return;
+
+            const safeData = {};
+            if (data.description) safeData.description = data.description;
+            if (data.candidate) safeData.candidate = data.candidate;
+            if (!safeData.description && !safeData.candidate) return;
+
+            socket.to(`room:${numericRoomId}`).emit('voice:signal', {
+                from: user.id,
+                data: safeData,
+            });
         });
 
         socket.on('room:leave', () => {
