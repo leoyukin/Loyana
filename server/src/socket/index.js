@@ -72,14 +72,23 @@ export function initSocketServer(httpServer) {
             if (!currentRoomId) return;
             const roomId = currentRoomId;
             currentRoomId = null;
-
             socket.leave(`room:${roomId}`);
             socket.to(`room:${roomId}`).emit('voice:peer-left', { userId: user.id });
+            socket.to(`room:${roomId}`).emit('stream:peer-left', { userId: user.id });
             const state = liveRooms.get(roomId);
             if (state) {
                 state.users.delete(user.id);
                 if (state.controllerId === user.id) {
                     state.controllerId = null;
+                }
+                if (state.mode === 'stream') {
+                    const anyStreaming = Array.from(state.users.values()).some((u) => u.streaming);
+                    if (!anyStreaming) {
+                        state.mode = 'idle';
+                        for (const u of state.users.values()) {
+                            u.activity = 'in lounge';
+                        }
+                    }
                 }
                 if (state.users.size === 0) {
                     state.mode = 'idle';
@@ -118,6 +127,15 @@ export function initSocketServer(httpServer) {
 
                 io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
                 io.emit('rooms:counts', getAllActiveCounts());
+
+                const anyoneStreaming = Array.from(state.users.values()).some(
+                    (u) => u.id !== user.id && u.streaming
+                );
+                if (anyoneStreaming) {
+                    socket.to(`room:${numericRoomId}`).emit('stream:viewer-joined', {
+                        viewerId: user.id,
+                    });
+                }
             } catch (err) {
                 socket.emit('room:error', { error: err.message });
             }
@@ -143,6 +161,24 @@ export function initSocketServer(httpServer) {
                 from: user.id,
                 data: safeData,
             });
+        });
+
+        socket.on('stream:signal', ({ roomId, data }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            if (!data || typeof data !== 'object') return;
+
+            const safeData = {};
+            if (data.description) safeData.description = data.description;
+            if (data.candidate) safeData.candidate = data.candidate;
+            if (data.stopped) safeData.stopped = true;
+            if (!safeData.description && !safeData.candidate && !safeData.stopped) return;
+
+            socket.to(`room:${numericRoomId}`).emit('stream:signal', {
+                from: user.id,
+                data: safeData,
+            });
+
         });
 
         socket.on('room:leave', () => {
@@ -174,7 +210,7 @@ export function initSocketServer(httpServer) {
             }
             io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
         });
-        socket.on('room:toggle_stream', ({ roomId }) => {
+        socket.on('room:toggle_stream', ({ roomId, streaming }) => {
             const numericRoomId = Number(roomId);
             if (currentRoomId !== numericRoomId) return;
             const state = getOrCreateLiveRoom(numericRoomId);
@@ -184,8 +220,7 @@ export function initSocketServer(httpServer) {
             }
             const me = state.users.get(user.id);
             if (!me) return;
-            // Toggle ONLY this user's stream so nobody can stop someone else's stream
-            me.streaming = !me.streaming;
+            me.streaming = typeof streaming === 'boolean' ? streaming : !me.streaming;
             const anyStreaming = Array.from(state.users.values()).some((u) => u.streaming);
             state.mode = anyStreaming ? 'stream' : 'idle';
             state.controllerId = null;
