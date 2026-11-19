@@ -5,6 +5,7 @@ import path from 'path';
 import profileRoutes from './routes/profile.routes.js';
 import friendRoutes from './routes/friend.routes.js';
 import presenceRoutes from './routes/presence.routes.js';
+import roomRoutes from './routes/room.routes.js';
 
 
 const app = express();
@@ -17,20 +18,19 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
 
 app.use(express.json());
 
-app.use(
-    session({
-        secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
-        resave: false,
-        saveUninitialized: false,
-        cookie: {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-        },
-    })
-);
+export const sessionMiddleware = session({
+    secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+});
 
+app.use(sessionMiddleware);
 
 app.get('/api/health', (req, res) => {
     res.json({
@@ -45,6 +45,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/presence', presenceRoutes);
+app.use('/api/rooms', roomRoutes);
 
 if (process.env.SERVE_CLIENT === 'true') {
     app.use(express.static(path.resolve('..', 'client', 'dist')));

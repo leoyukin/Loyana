@@ -59,3 +59,13 @@ export function uploadProfileMedia(req, res, next) {
         next();
     });
 }
+
+export function uploadStickerMedia(req, res, next) {
+    const handler = upload.single('sticker');
+    handler(req, res, (err) => {
+        if (err) {
+            return res.status(err.status || 400).json({ error: err.message });
+        }
+        next();
+    });
+}
