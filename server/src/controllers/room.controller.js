@@ -1,0 +1,140 @@
+import * as roomService from '../services/room.service.js';
+
+export async function listRooms(req, res) {
+    try {
+        const rooms = await roomService.listUserRooms(req.user.id);
+        return res.status(200).json({ rooms });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function createNewRoom(req, res) {
+    try {
+        const { name } = req.body;
+        const avatarFile = req.files?.avatar?.[0];
+        const bannerFile = req.files?.banner?.[0];
+
+        const avatarUrl = avatarFile ? `/uploads/${avatarFile.filename}` : undefined;
+        const bannerUrl = bannerFile ? `/uploads/${bannerFile.filename}` : undefined;
+
+        const room = await roomService.createRoom(req.user.id, {
+            name,
+            avatarUrl,
+            bannerUrl,
+        });
+
+        return res.status(201).json({ room });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function removeRoom(req, res) {
+    try {
+        const result = await roomService.deleteRoom(req.user.id, Number(req.params.id));
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+}
+
+export async function inviteToRoom(req, res) {
+    try {
+        const result = await roomService.inviteFriendToRoom(
+            req.user.id,
+            Number(req.params.id),
+            req.body.username
+        );
+        return res.status(201).json({
+            message: `Invited @${result.recipientUsername} to ${result.roomName}`,
+            invite: result,
+        });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function listRoomInvites(req, res) {
+    try {
+        const invites = await roomService.getPendingRoomInvites(req.user.id);
+        return res.status(200).json({ invites });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function acceptRoomInvite(req, res) {
+    try {
+        const result = await roomService.respondToRoomInvite(req.user.id, Number(req.params.id), 'accept');
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function rejectRoomInvites(req, res) {
+    try {
+        const result = await roomService.respondToRoomInvite(req.user.id, Number(req.params.id), 'reject');
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function listMessages(req, res) {
+    try {
+        const messages = await roomService.getRoomMessages(req.user.id, Number(req.params.id));
+        return res.status(200).json({ messages });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function sendMessage(req, res) {
+    try {
+        const message = await roomService.createRoomMessage(req.user.id, Number(req.params.id), req.body);
+        return res.status(201).json({ message });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function listStickers(req, res) {
+    try {
+        const stickers = await roomService.listUserStickers(req.user.id);
+        return res.status(201).json({ stickers });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+} export async function uploadStickers(req, res) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'Please select a sticker image' });
+        }
+        const sticker = await roomService.addSticker(req.user.id, `/uploads/${req.file.filename}`);
+        return res.status(201).json({ sticker });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function removeSticker(req, res) {
+    try {
+        const result = await roomService.deleteSticker(req.user.id, Number(req.params.id));
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}

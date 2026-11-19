@@ -31,8 +31,10 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
     const [avatarPreview, setAvatarPreview] = useState(null);
     const [bannerPreview, setBannerPreview] = useState(null);
     const [avatarZoom, setAvatarZoom] = useState(1);
+    const [avatarPosX, setAvatarPosX] = useState(0);
     const [avatarPosY, setAvatarPosY] = useState(0);
     const [bannerZoom, setBannerZoom] = useState(1);
+    const [bannerPosX, setBannerPosX] = useState(0);
     const [bannerPosY, setBannerPosY] = useState(0);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -52,6 +54,8 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
         setAvatarPosY(0);
         setBannerZoom(1);
         setBannerPosY(0);
+        setAvatarPosX(0);
+        setBannerPosX(0);
         setError('');
         setIsEditing(true);
     }
@@ -62,6 +66,7 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
         setAvatarPreview(URL.createObjectURL(file));
         setAvatarZoom(1);
         setAvatarPosY(0);
+        setAvatarPosX(0);
     }
     function handleBannerChange(e) {
         const file = e.target.files?.[0];
@@ -70,6 +75,7 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
         setBannerPreview(URL.createObjectURL(file));
         setBannerZoom(1);
         setBannerPosY(0);
+        setBannerPosX(0);
     }
     async function handleSave() {
         setError('');
@@ -79,11 +85,11 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
             formData.append('displayName', displayName);
             formData.append('bio', bio);
             if (avatarFile) {
-                const finalAvatar = await cropImageFile(avatarFile, avatarZoom, 0, avatarPosY, 256, 256);
+                const finalAvatar = await cropImageFile(avatarFile, avatarZoom, 0, avatarPosX, avatarPosY, 256, 256);
                 formData.append('avatar', finalAvatar);
             }
             if (bannerFile) {
-                const finalBanner = await cropImageFile(bannerFile, bannerZoom, 0, bannerPosY, 640, 220);
+                const finalBanner = await cropImageFile(bannerFile, bannerZoom, 0, bannerPosX, bannerPosY, 640, 220);
                 formData.append('banner', finalBanner);
             }
             const data = await updateProfile(formData);
@@ -106,9 +112,15 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                             src={activeBannerUrl}
                             alt=""
                             className="modal-banner-img"
-                            style={{
-                                transform: bannerPreview ? `scale(${bannerZoom}) translateY(${bannerPosY}%)` : undefined,
-                            }}
+                            style={
+                                bannerPreview
+                                    ? {
+                                        objectPosition: `${50 - bannerPosX}% ${50 - bannerPosY}%`,
+                                        transformOrigin: `${50 - bannerPosX}% ${50 - bannerPosY}%`,
+                                        transform: `scale(${bannerZoom})`,
+                                    }
+                                    : undefined
+                            }
                         />
                     )}
                     <div className="modal-banner-top">
@@ -134,9 +146,15 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                                     src={activeAvatarUrl}
                                     alt=""
                                     className="avatar-img"
-                                    style={{
-                                        transform: avatarPreview ? `scale(${avatarZoom}) translateY(${avatarPosY}%)` : undefined,
-                                    }}
+                                    style={
+                                        avatarPreview
+                                            ? {
+                                                objectPosition: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
+                                                transformOrigin: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
+                                                transform: `scale(${avatarZoom})`,
+                                            }
+                                            : undefined
+                                    }
                                 />
                             ) : (
                                 initials
@@ -160,19 +178,21 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                     </div>
                     {isEditing && avatarPreview && avatarFile?.type !== 'image/gif' && (
                         <div className="adjust-box">
-                            <div>PFP Zoom & Vertical Position:</div>
+                            <div className='adjust-mod'>PFP Adjustment</div>
                             <div className="adjust-sliders">
-                                <input type="range" min="1" max="2.5" step="0.05" value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} />
-                                <input type="range" min="-40" max="40" step="1" value={avatarPosY} onChange={(e) => setAvatarPosY(Number(e.target.value))} />
+                                <input type="range" min="1" max="2" step="0.05" value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} title="Zoom" />
+                                <input type="range" min="-50" max="50" step="1" value={avatarPosX} onChange={(e) => setAvatarPosX(Number(e.target.value))} title="Horizontal Position" />
+                                <input type="range" min="-50" max="50" step="1" value={avatarPosY} onChange={(e) => setAvatarPosY(Number(e.target.value))} title="Vertical Position" />
                             </div>
                         </div>
                     )}
                     {isEditing && bannerPreview && bannerFile?.type !== 'image/gif' && (
                         <div className="adjust-box">
-                            <div>Banner Zoom & Vertical Position:</div>
+                            <div className='adjust-mod'>Banner Adjustment</div>
                             <div className="adjust-sliders">
-                                <input type="range" min="1" max="2.5" step="0.05" value={bannerZoom} onChange={(e) => setBannerZoom(Number(e.target.value))} />
-                                <input type="range" min="-40" max="40" step="1" value={bannerPosY} onChange={(e) => setBannerPosY(Number(e.target.value))} />
+                                <input type="range" min="1" max="2" step="0.05" value={bannerZoom} onChange={(e) => setBannerZoom(Number(e.target.value))} title="Zoom" />
+                                <input type="range" min="-50" max="50" step="1" value={bannerPosX} onChange={(e) => setBannerPosX(Number(e.target.value))} title="Horizontal Position" />
+                                <input type="range" min="-50" max="50" step="1" value={bannerPosY} onChange={(e) => setBannerPosY(Number(e.target.value))} title="Vertical Position" />
                             </div>
                         </div>
                     )}

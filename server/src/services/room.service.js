@@ -1,0 +1,284 @@
+import fs from 'fs/promises';
+import path from 'path';
+import db from '../db/index.js';
+import { getStatus } from './presence.service.js';
+const uploadDir = path.resolve('uploads');
+async function deleteOldUpload(fileUrl) {
+    if (!fileUrl) return;
+    const filename = path.basename(fileUrl);
+    try {
+        await fs.unlink(path.join(uploadDir, filename));
+    } catch {
+
+    }
+}
+export async function verifyRoomMember(userId, roomId) {
+    const member = await db('room_members')
+        .where({ room_id: roomId, user_id: userId, status: 'accepted' })
+        .first();
+    if (!member) {
+        const err = new Error('You do not have access to this room');
+        err.status = 403;
+        throw err;
+    }
+    return member;
+}
+export async function listUserRooms(userId) {
+    const memberRows = await db('room_members')
+        .where({ user_id: userId, status: 'accepted' });
+    if (memberRows.length === 0) return [];
+    const roomIds = memberRows.map((r) => r.room_id);
+    const rooms = await db('rooms')
+        .whereIn('id', roomIds)
+        .orderBy('created_at', 'asc');
+    const allMembers = await db('room_members')
+        .join('users', 'room_members.user_id', 'users.id')
+        .join('profiles', 'users.id', 'profiles.user_id')
+        .whereIn('room_members.room_id', roomIds)
+        .andWhere('room_members.status', 'accepted')
+        .select(
+            'room_members.room_id as roomId',
+            'users.id',
+            'users.username',
+            'users.role',
+            'profiles.display_name as displayName',
+            'profiles.bio',
+            'profiles.avatar_url as avatarUrl',
+            'profiles.banner_url as bannerUrl'
+        );
+    return rooms.map((room) => {
+        const members = allMembers
+            .filter((m) => m.roomId === room.id)
+            .map((m) => ({ ...m, status: getStatus(m.id) }));
+        return {
+            id: room.id,
+            name: room.name,
+            ownerId: room.owner_id,
+            avatarUrl: room.avatar_url,
+            bannerUrl: room.banner_url,
+            createdAt: room.created_at,
+            members,
+        };
+    });
+}
+export async function createRoom(ownerId, { name, avatarUrl, bannerUrl }) {
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    if (!cleanName || cleanName.length > 20) {
+        const err = new Error('Room name must be between 1 and 20 characters');
+        err.status = 400;
+        throw err;
+    }
+
+    const existingRooms = await listUserRooms(ownerId);
+    if (existingRooms.length >= 2) {
+        if (avatarUrl) await deleteOldUpload(avatarUrl);
+        if (bannerUrl) await deleteOldUpload(bannerUrl);
+        const err = new Error('Room limit reached (max 2 rooms)');
+        err.status = 400;
+        throw err;
+    }
+    const [roomId] = await db('rooms').insert({
+        name: cleanName,
+        owner_id: ownerId,
+        avatar_url: avatarUrl || null,
+        banner_url: bannerUrl || null,
+    });
+
+    await db('room_members').insert({
+        room_id: roomId,
+        user_id: ownerId,
+        status: 'accepted',
+    });
+    const rooms = await listUserRooms(ownerId);
+    return rooms.find((r) => r.id === roomId);
+}
+export async function deleteRoom(userId, roomId) {
+    const room = await db('rooms').where({ id: roomId }).first();
+    if (!room) {
+        const err = new Error('Room not found');
+        err.status = 404;
+        throw err;
+    }
+    if (room.owner_id !== userId) {
+        const err = new Error('Only the room creator can delete this room');
+        err.status = 403;
+        throw err;
+    }
+    await deleteOldUpload(room.avatar_url);
+    await deleteOldUpload(room.banner_url);
+    await db('rooms').where({ id: roomId }).del();
+    return { deleted: true };
+}
+export async function inviteFriendToRoom(ownerId, roomId, rawUsername) {
+    const room = await db('rooms').where({ id: roomId }).first();
+    if (!room) {
+        const err = new Error('Room not found');
+        err.status = 404;
+        throw err;
+    }
+    if (room.owner_id !== ownerId) {
+        const err = new Error('Only the room creator can invite someone');
+        err.status = 403;
+        throw err;
+    }
+    const cleanUsername = typeof rawUsername === 'string'
+        ? rawUsername.trim().replace(/^@/, '')
+        : '';
+    const targetUser = await db('users')
+        .whereRaw('LOWER(username) = LOWER(?)', [cleanUsername])
+        .first();
+    if (!targetUser) {
+        const err = new Error(`User "@${cleanUsername}" does not exist`);
+        err.status = 404;
+        throw err;
+    }
+
+    const currentMembers = await db('room_members').where({ room_id: roomId });
+    if (currentMembers.some((m) => m.user_id === targetUser.id)) {
+        const err = new Error(`@${targetUser.username} is already invited or in this room`);
+        err.status = 409;
+        throw err;
+    }
+    if (currentMembers.length >= 2) {
+        const err = new Error('Room is full (limited to 2 people)');
+        err.status = 400;
+        throw err;
+    }
+    const [inviteId] = await db('room_members').insert({
+        room_id: roomId,
+        user_id: targetUser.id,
+        status: 'pending',
+    });
+    return {
+        inviteId,
+        roomName: room.name,
+        recipientUsername: targetUser.username,
+    };
+}
+export async function getPendingRoomInvites(userId) {
+    return db('room_members')
+        .join('rooms', 'room_members.room_id', 'rooms.id')
+        .join('users', 'rooms.owner_id', 'users.id')
+        .join('profiles', 'users.id', 'profiles.user_id')
+        .where('room_members.user_id', userId)
+        .andWhere('room_members.status', 'pending')
+        .orderBy('room_members.created_at', 'desc')
+        .select(
+            'room_members.id as inviteId',
+            'room_members.created_at as createdAt',
+            'rooms.id as roomId',
+            'rooms.name as roomName',
+            'rooms.avatar_url as roomAvatarUrl',
+            'users.username as inviterUsername',
+            'profiles.display_name as inviterDisplayName',
+            'profiles.avatar_url as inviterAvatarUrl'
+        );
+}
+export async function respondToRoomInvite(userId, inviteId, action) {
+    const invite = await db('room_members').where({ id: inviteId }).first();
+    if (!invite || invite.user_id !== userId || invite.status !== 'pending') {
+        const err = new Error('Room invite not found');
+        err.status = 404;
+        throw err;
+    }
+    if (action === 'accept') {
+        const existingRooms = await listUserRooms(userId);
+        if (existingRooms.length >= 2) {
+            const err = new Error('You already have the maximum of 2 rooms');
+            err.status = 400;
+            throw err;
+        }
+        await db('room_members')
+            .where({ id: inviteId })
+            .update({ status: 'accepted' });
+        return { status: 'accepted' };
+    }
+    await db('room_members').where({ id: inviteId }).del();
+    return { status: 'rejected' };
+}
+export async function getRoomMessages(userId, roomId) {
+    await verifyRoomMember(userId, roomId);
+    return db('messages')
+        .join('users', 'messages.sender_id', 'users.id')
+        .join('profiles', 'users.id', 'profiles.user_id')
+        .where('messages.room_id', roomId)
+        .orderBy('messages.created_at', 'asc')
+        .select(
+            'messages.id',
+            'messages.room_id as roomId',
+            'messages.sender_id as senderId',
+            'messages.content',
+            'messages.sticker_url as stickerUrl',
+            'messages.created_at as createdAt',
+            'users.username',
+            'profiles.display_name as displayName',
+            'profiles.avatar_url as avatarUrl'
+        );
+}
+export async function createRoomMessage(userId, roomId, { content, stickerUrl }) {
+    await verifyRoomMember(userId, roomId);
+    const cleanContent = typeof content === 'string' ? content.trim() : '';
+    if (!cleanContent && !stickerUrl) {
+        const err = new Error('Message cannot be empty');
+        err.status = 400;
+        throw err;
+    }
+    const [messageId] = await db('messages').insert({
+        room_id: roomId,
+        sender_id: userId,
+        content: cleanContent || null,
+        sticker_url: stickerUrl || null,
+    });
+    return db('messages')
+        .join('users', 'messages.sender_id', 'users.id')
+        .join('profiles', 'users.id', 'profiles.user_id')
+        .where('messages.id', messageId)
+        .select(
+            'messages.id',
+            'messages.room_id as roomId',
+            'messages.sender_id as senderId',
+            'messages.content',
+            'messages.sticker_url as stickerUrl',
+            'messages.created_at as createdAt',
+            'users.username',
+            'profiles.display_name as displayName',
+            'profiles.avatar_url as avatarUrl'
+        )
+        .first();
+}
+export async function listUserStickers(userId) {
+    return db('stickers')
+        .where({ user_id: userId })
+        .orderBy('created_at', 'desc')
+        .select('id', 'file_url as fileUrl', 'created_at as createdAt');
+}
+export async function addSticker(userId, fileUrl) {
+    const current = await listUserStickers(userId);
+    if (current.length >= 10) {
+        await deleteOldUpload(fileUrl);
+        const err = new Error('Sticker limit reached (max 10 stickers)');
+        err.status = 400;
+        throw err;
+    }
+    const [id] = await db('stickers').insert({
+        user_id: userId,
+        file_url: fileUrl,
+    });
+    return db('stickers')
+        .where({ id })
+        .select('id', 'file_url as fileUrl', 'created_at as createdAt')
+        .first();
+}
+export async function deleteSticker(userId, stickerId) {
+    const sticker = await db('stickers')
+        .where({ id: stickerId, user_id: userId })
+        .first();
+    if (!sticker) {
+        const err = new Error('Sticker not found');
+        err.status = 404;
+        throw err;
+    }
+    await deleteOldUpload(sticker.file_url);
+    await db('stickers').where({ id: stickerId }).del();
+    return { deleted: true };
+}

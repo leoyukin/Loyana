@@ -1,0 +1,229 @@
+import { Server } from "socket.io";
+import { sessionMiddleware } from "../app.js";
+import { getProfileByUsername } from "../services/profile.service.js";
+import { getUserById } from "../services/auth.service.js";
+import { getStatus } from "../services/presence.service.js";
+import * as roomService from '../services/room.service.js';
+
+const liveRooms = new Map();
+
+function getOrCreateLiveRoom(roomId) {
+    if (!liveRooms.has(roomId)) {
+        liveRooms.set(roomId, {
+            mode: 'idle',
+            controllerId: null,
+            users: new Map(),
+        });
+    }
+    return liveRooms.get(roomId);
+}
+
+function serializeRoomState(roomId) {
+    const state = getOrCreateLiveRoom(roomId);
+    const activeUsers = Array.from(state.users.values()).map((u) => ({
+        ...u,
+        status: getStatus(u.id),
+    }));
+    return {
+        roomId,
+        mode: state.mode,
+        controllerId: state.controllerId,
+        activeUsers,
+    };
+}
+
+function getAllActiveCounts() {
+    const counts = {};
+    for (const [roomId, state] of liveRooms.entries()) {
+        counts[roomId] = state.users.size;
+    }
+    return counts;
+}
+
+export function initSocketServer(httpServer) {
+    const io = new Server(httpServer, {
+        cors: {
+            origin: true,
+            credentials: true,
+        },
+    });
+
+    io.engine.use(sessionMiddleware);
+
+    io.on('connection', async (socket) => {
+        const userId = socket.request.session?.userId;
+        if (!userId) {
+            socket.disconnect(true);
+            return;
+        }
+
+        const user = await getUserById(userId);
+        if (!user) {
+            socket.disconnect(true);
+            return;
+        }
+
+        const profile = await getProfileByUsername(user.username);
+        let currentRoomId = null;
+
+        socket.emit('rooms:counts', getAllActiveCounts());
+
+        function leaveCurrentRoom() {
+            if (!currentRoomId) return;
+            const roomId = currentRoomId;
+            currentRoomId = null;
+
+            socket.leave(`room:${roomId}`);
+            const state = liveRooms.get(roomId);
+            if (state) {
+                state.users.delete(user.id);
+                if (state.controllerId === user.id) {
+                    state.controllerId = null;
+                }
+                if (state.users.size === 0) {
+                    state.mode = 'idle';
+                    state.controllerId = null;
+                }
+                io.to(`room:${roomId}`).emit('room:state', serializeRoomState(roomId));
+            }
+            io.emit('rooms:counts', getAllActiveCounts());
+        }
+
+        socket.on('room:join', async ({ roomId }) => {
+            try {
+                const numericRoomId = Number(roomId);
+                await roomService.verifyRoomMember(user.id, numericRoomId);
+
+                if (currentRoomId && currentRoomId !== numericRoomId) {
+                    leaveCurrentRoom();
+                }
+                currentRoomId = numericRoomId;
+                socket.join(`room:${numericRoomId}`);
+
+                const state = getOrCreateLiveRoom(numericRoomId);
+                state.users.set(user.id, {
+                    id: user.id,
+                    username: user.username,
+                    role: user.role,
+                    displayName: profile?.displayName || user.username,
+                    bio: profile?.bio || '',
+                    avatarUrl: profile?.avatarUrl || null,
+                    bannerUrl: profile?.bannerUrl || null,
+                    activity: 'in lounge',
+                    streaming: false,
+                });
+                io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+                io.emit('rooms:counts', getAllActiveCounts());
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        });
+
+        socket.on('room:sync_presence', () => {
+            if (currentRoomId) {
+                io.to(`room:${currentRoomId}`).emit('room:state', serializeRoomState(currentRoomId));
+            }
+        });
+
+        socket.on('room:leave', () => {
+            leaveCurrentRoom();
+        });
+
+        socket.on('room:set_mode', ({ roomId, mode }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            const state = getOrCreateLiveRoom(numericRoomId);
+            if (mode === 'neko' && user.role !== 'admin' && user.role !== 'trusted') {
+                socket.emit('room:error', { error: 'Only Admin and Trusted roles can start Neko' });
+                return;
+            }
+            if (mode === 'neko' && state.mode === 'stream') {
+                socket.emit('room:error', { error: 'Stop active screen streams before starting Neko' });
+                return;
+            }
+            state.mode = mode;
+
+            state.controllerId = mode === 'neko' ? user.id : null;
+            for (const u of state.users.values()) {
+                u.streaming = false;
+                if (mode === 'idle') {
+                    u.activity = 'in lounge';
+                } else if (mode === 'neko') {
+                    u.activity = u.id === state.controllerId ? 'neko control' : 'watching stream';
+                }
+            }
+            io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+        });
+        socket.on('room:toggle_stream', ({ roomId }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            const state = getOrCreateLiveRoom(numericRoomId);
+            if (state.mode === 'neko') {
+                socket.emit('room:error', { error: 'Stop Neko before starting a screen stream' });
+                return;
+            }
+            const me = state.users.get(user.id);
+            if (!me) return;
+            // Toggle ONLY this user's stream so nobody can stop someone else's stream
+            me.streaming = !me.streaming;
+            const anyStreaming = Array.from(state.users.values()).some((u) => u.streaming);
+            state.mode = anyStreaming ? 'stream' : 'idle';
+            state.controllerId = null;
+            for (const u of state.users.values()) {
+                if (!anyStreaming) {
+                    u.activity = 'in lounge';
+                } else {
+                    u.activity = u.streaming ? 'streaming' : 'watching stream';
+                }
+            }
+            io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+        });
+
+        socket.on('room:take_control', ({ roomId }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+
+            const state = getOrCreateLiveRoom(numericRoomId);
+            if (state.mode !== 'neko') return;
+
+            state.controllerId = user.id;
+            for (const u of state.users.values()) {
+                u.activity = u.id === user.id ? 'neko control' : 'watching stream';
+            }
+
+            io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+            io.to(`room:${numericRoomId}`).emit('room:notice', {
+                message: `@${user.username} took virtual browser control`,
+            });
+        });
+
+        socket.on('neko:cursor', ({ roomId, x, y }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            socket.to(`room:${numericRoomId}`).emit('neko:cursor', {
+                userId: user.id,
+                username: user.username,
+                x,
+                y,
+            });
+        });
+
+        socket.on('chat:send', async ({ roomId, content, stickerUrl }) => {
+            try {
+                const numericRoomId = Number(roomId);
+                const savedMessage = await roomService.createRoomMessage(user.id, numericRoomId, {
+                    content,
+                    stickerUrl,
+                });
+                io.to(`room:${numericRoomId}`).emit('chat:message', savedMessage);
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        });
+
+        socket.on('disconnect', () => {
+            leaveCurrentRoom();
+        });
+    });
+    return io;
+}
