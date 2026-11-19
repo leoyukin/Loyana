@@ -1712,3 +1712,53 @@ img,
     transform: translateX(0);
   }
 }
+
+.suite-roster-avatar {
+  transition: box-shadow 0.15s ease;
+}
+
+.suite-roster-avatar.speaking {
+  box-shadow: 0 0 0 2px var(--status-online), 0 0 12px rgba(166, 227, 161, 0.6);
+}
+
+.suite-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.voice-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.voice-eq i {
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--accent-lavender);
+  animation: eq-bounce 0.2s ease-in-out infinite;
+}
+
+.voice-eq i:nth-child(2) {
+  animation-duration: 0.52s;
+  animation-delay: 0.15s;
+}
+
+.voice-eq i:nth-child(3) {
+  animation-duration: 0.64s;
+  animation-delay: 0.30s;
+}
+
+@keyframes eq-bounce {
+
+  0%,
+  100% {
+    height: 2px;
+  }
+
+  50% {
+    height: 8px;
+  }
+}
