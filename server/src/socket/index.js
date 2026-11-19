@@ -74,7 +74,7 @@ export function initSocketServer(httpServer) {
             currentRoomId = null;
 
             socket.leave(`room:${roomId}`);
-            socket.to(`room:${roomId}`).emit('voice:peer-left', { userid: user.id });
+            socket.to(`room:${roomId}`).emit('voice:peer-left', { userId: user.id });
             const state = liveRooms.get(roomId);
             if (state) {
                 state.users.delete(user.id);
