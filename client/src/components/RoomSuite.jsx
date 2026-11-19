@@ -10,7 +10,7 @@ import {
 import LoadingDots from './LoadingDots.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon } from './Icons.jsx';
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, TrashIcon, GhostIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -50,6 +50,7 @@ export default function RoomSuite({
     const [chatText, setChatText] = useState('');
     const [inviteUsername, setInviteUsername] = useState('');
     const [stickers, setStickers] = useState([]);
+    const [deleteMode, setDeleteMode] = useState(false);
     const [showStickerTray, setShowStickerTray] = useState(false);
     const [mobileDrawer, setMobileDrawer] = useState(null); // null | 'left' | 'right'
     const amIStreaming = liveState.activeUsers.some((u) => u.id === user.id && u.streaming);
@@ -101,11 +102,21 @@ export default function RoomSuite({
             function handleRoomError(payload) {
                 if (payload?.error) showToast(payload.error, 'error');
             }
+            function handleMessageDeleted({ id, deletedAt }) {
+                setMessages((prev) =>
+                    prev.map((m) =>
+                        m.id === id
+                            ? { ...m, content: null, stickerUrl: null, deletedAt }
+                            : m
+                    )
+                );
+            }
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
             socket.on('room:notice', handleRoomNotice);
             socket.on('neko:cursor', handleRemoteCursor);
             socket.on('room:error', handleRoomError);
+            socket.on('chat:message_deleted', handleMessageDeleted);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
@@ -114,6 +125,7 @@ export default function RoomSuite({
                 socket.off('room:notice', handleRoomNotice);
                 socket.off('neko:cursor', handleRemoteCursor);
                 socket.off('room:error', handleRoomError);
+                socket.off('chat:message_deleted', handleMessageDeleted);
             };
         }
         return () => {
@@ -188,6 +200,13 @@ export default function RoomSuite({
         socket.emit('chat:send', { roomId: room.id, stickerUrl: fileUrl });
         setShowStickerTray(false);
     }
+
+    function handleDeleteMessage(messageId) {
+        if (!socket) return;
+        socket.emit('chat:delete', { messageId });
+    }
+
+
     async function handleStickerUpload(e) {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -208,7 +227,7 @@ export default function RoomSuite({
             showToast(err.message, 'error');
         }
     }
-    // Merge known room.members with live activeUsers so newly joined friends appear immediately!
+
     const mergedMembersMap = new Map();
     (room.members || []).forEach((m) => mergedMembersMap.set(m.id, m));
     liveState.activeUsers.forEach((u) => {
@@ -221,7 +240,7 @@ export default function RoomSuite({
             {mobileDrawer && (
                 <div className="suite-drawer-backdrop" onClick={() => setMobileDrawer(null)} />
             )}
-            {/* LEFT COLUMN: Loyana // Suite Controls */}
+            {/* LEFT COLUMN */}
             <aside className={`suite-left-col ${mobileDrawer === 'left' ? 'drawer-open' : ''}`}>
                 <div className="suite-drawer-header">
                     <div className="suite-brand">
@@ -237,7 +256,7 @@ export default function RoomSuite({
                         ×
                     </button>
                 </div>
-                {/* Invite Someone Box (Visible to Room Maker Only) */}
+                {/* Invite Someone Box */}
                 {isOwner && (
                     <div className="suite-box">
                         <form className="suite-invite-row" onSubmit={handleInviteSubmit}>
@@ -349,7 +368,7 @@ export default function RoomSuite({
                     </div>
                 </div>
             </aside>
-            {/* CENTER COLUMN: Main Stage + Conditional Browser Controls + 2 PFP Slots */}
+            {/* CENTER COLUMN */}
             <main className="suite-center-col">
                 <div className="suite-stage-topbar">
                     <div className="suite-stage-titles">
@@ -416,7 +435,7 @@ export default function RoomSuite({
                                     <div className="hub-badge">virtual browser viewport</div>
                                     <p className="server-telemetry">{virtualUrl}</p>
                                 </div>
-                                {/* Live Shared Remote Cursor + Username Tag */}
+                                {/* Live Shared Remote */}
                                 {controllerUser && (
                                     <div
                                         className="neko-remote-cursor"
@@ -465,7 +484,7 @@ export default function RoomSuite({
                         </div>
                     )}
                 </div>
-                {/* Conditional Browser Controls (Only in Neko mode) */}
+                {/* Conditional Browser Controls */}
                 {liveState.mode === 'neko' && (
                     <div className="suite-browser-controls">
                         <button type="button" className="switch-mode-btn" onClick={handleTakeControl}>
@@ -480,7 +499,7 @@ export default function RoomSuite({
                         </button>
                     </div>
                 )}
-                {/* Bottom 2 PFP Circles (Synced ring + breathing animation when idle/away) */}
+                {/* Bottom 2 PFP */}
                 <div className="suite-pfp-row">
                     {memberSlots.map((member, idx) => {
                         const activeMember = member && liveState.activeUsers.find((u) => u.id === member.id);
@@ -515,7 +534,7 @@ export default function RoomSuite({
                     })}
                 </div>
             </main>
-            {/* RIGHT COLUMN: Persistent Messages + Date Dividers + 10-Sticker Drop-Up */}
+            {/* RIGHT COLUMN */}
             <aside className={`suite-right-col ${mobileDrawer === 'right' ? 'drawer-open' : ''}`}>
                 <div className="suite-chat-header">
                     <span className="hub-badge">messages</span>
@@ -534,6 +553,7 @@ export default function RoomSuite({
                         const prevLabel = idx > 0 ? formatDateLabel(messages[idx - 1].createdAt) : null;
                         const showDivider = dateLabel !== prevLabel;
                         const isMine = msg.senderId === user.id;
+                        const isGhost = Boolean(msg.deletedAt);
                         const isStickerOnly = Boolean(msg.stickerUrl && !msg.content);
                         return (
                             <div key={msg.id}>
@@ -556,18 +576,37 @@ export default function RoomSuite({
                                             </>
                                         )}
                                     </div>
-                                    <div className={isStickerOnly ? 'suite-msg-bubble-sticker' : 'suite-msg-bubble'}>
-                                        {msg.stickerUrl && (
-                                            <img src={msg.stickerUrl} alt="sticker" className="suite-msg-sticker" />
-                                        )}
-                                        {msg.content && <div>{msg.content}</div>}
-                                    </div>
+                                    {isGhost ? (
+                                        <div className="suite-msg-ghost">
+                                            <span>something was here</span>
+                                            <GhostIcon />
+                                        </div>
+                                    ) : (
+                                        <div
+                                            className={`${isStickerOnly ? 'suite-msg-bubble-sticker' : 'suite-msg-bubble'} suite-msg-wrap`}
+                                        >
+                                            {isMine && deleteMode && (
+                                                <button
+                                                    type="button"
+                                                    className="sticker-del-btn suite-msg-del-btn"
+                                                    onClick={() => handleDeleteMessage(msg.id)}
+                                                    title="Delete message"
+                                                >
+                                                    ×
+                                                </button>
+                                            )}
+                                            {msg.stickerUrl && (
+                                                <img src={msg.stickerUrl} alt="sticker" className="suite-msg-sticker" />
+                                            )}
+                                            {msg.content && <div>{msg.content}</div>}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );
                     })}
                 </div>
-                {/* Chat Input Bar + [+] Custom Sticker Drop-Up */}
+                {/* Chat Input Bar */}
                 <div className="suite-chat-footer">
                     {showStickerTray && (
                         <div className="sticker-popover">
@@ -602,14 +641,24 @@ export default function RoomSuite({
                         </div>
                     )}
                     <form className="suite-chat-form" onSubmit={handleSendChat}>
-                        <button
-                            type="button"
-                            className={`icon-box-btn ${showStickerTray ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => setShowStickerTray((prev) => !prev)}
-                            title="Custom Stickers (max 10)"
-                        >
-                            +
-                        </button>
+                        <div className="suite-chat-tools">
+                            <button
+                                type="button"
+                                className={`icon-box-btn suite-tool-btn ${showStickerTray ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => setShowStickerTray((prev) => !prev)}
+                                title="Custom Stickers (max 10)"
+                            >
+                                +
+                            </button>
+                            <button
+                                type="button"
+                                className={`icon-box-btn suite-tool-btn ${deleteMode ? 'toast-error' : ''}`}
+                                onClick={() => setDeleteMode((prev) => !prev)}
+                                title="Toggle Delete Messages"
+                            >
+                                <TrashIcon />
+                            </button>
+                        </div>
                         <input
                             type="text"
                             className="retro-input suite-chat-input"
