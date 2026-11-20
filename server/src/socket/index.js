@@ -163,6 +163,15 @@ export function initSocketServer(httpServer) {
             });
         });
 
+        socket.on('voice:speaking', ({ roomId, speaking }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            socket.to(`room:${numericRoomId}`).emit('voice:speaking', {
+                userId: user.id,
+                speaking: Boolean(speaking),
+            });
+        });
+
         socket.on('stream:signal', ({ roomId, data }) => {
             const numericRoomId = Number(roomId);
             if (currentRoomId !== numericRoomId) return;
@@ -173,6 +182,7 @@ export function initSocketServer(httpServer) {
             if (data.candidate) safeData.candidate = data.candidate;
             if (data.stopped) safeData.stopped = true;
             if (!safeData.description && !safeData.candidate && !safeData.stopped) return;
+            if (data.target === 'outbound' || data.target === 'inbound') safeData.target = data.target;
 
             socket.to(`room:${numericRoomId}`).emit('stream:signal', {
                 from: user.id,
@@ -210,7 +220,7 @@ export function initSocketServer(httpServer) {
             }
             io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
         });
-        socket.on('room:toggle_stream', ({ roomId, streaming }) => {
+        socket.on('room:toggle_stream', ({ roomId, streaming, streamLabel }) => {
             const numericRoomId = Number(roomId);
             if (currentRoomId !== numericRoomId) return;
             const state = getOrCreateLiveRoom(numericRoomId);
@@ -221,6 +231,7 @@ export function initSocketServer(httpServer) {
             const me = state.users.get(user.id);
             if (!me) return;
             me.streaming = typeof streaming === 'boolean' ? streaming : !me.streaming;
+            me.streamLabel = me.streaming ? (streamLabel || 'Screen Share') : '';
             const anyStreaming = Array.from(state.users.values()).some((u) => u.streaming);
             state.mode = anyStreaming ? 'stream' : 'idle';
             state.controllerId = null;
