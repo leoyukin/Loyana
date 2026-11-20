@@ -6,7 +6,7 @@ import profileRoutes from './routes/profile.routes.js';
 import friendRoutes from './routes/friend.routes.js';
 import presenceRoutes from './routes/presence.routes.js';
 import roomRoutes from './routes/room.routes.js';
-
+import { requireNekoAccess, nekoProxy } from './middleware/nekoProxy.js';
 
 const app = express();
 
@@ -16,7 +16,6 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
     throw new Error('SESSION_SECRET must be set in production');
 }
 
-app.use(express.json());
 
 export const sessionMiddleware = session({
     secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
@@ -31,6 +30,8 @@ export const sessionMiddleware = session({
 });
 
 app.use(sessionMiddleware);
+app.use('/neko', requireNekoAccess, nekoProxy);
+app.use(express.json());
 
 app.get('/api/health', (req, res) => {
     res.json({

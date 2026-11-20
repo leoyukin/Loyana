@@ -4,6 +4,7 @@ import { getProfileByUsername } from "../services/profile.service.js";
 import { getUserById } from "../services/auth.service.js";
 import { getStatus } from "../services/presence.service.js";
 import * as roomService from '../services/room.service.js';
+import { startNeko, stopNeko, getNekoSession } from '../services/neko.service.js';
 
 const liveRooms = new Map();
 
@@ -91,6 +92,9 @@ export function initSocketServer(httpServer) {
                     }
                 }
                 if (state.users.size === 0) {
+                    if (state.mode === 'neko') {
+                        stopNeko(roomId).catch((err) => console.error('stopNeko failed:', err));
+                    }
                     state.mode = 'idle';
                     state.controllerId = null;
                 }
@@ -134,6 +138,13 @@ export function initSocketServer(httpServer) {
                 if (anyoneStreaming) {
                     socket.to(`room:${numericRoomId}`).emit('stream:viewer-joined', {
                         viewerId: user.id,
+                    });
+                }
+                const nekoSession = getNekoSession(numericRoomId);
+                if (state.mode === 'neko' && nekoSession) {
+                    socket.emit('neko:ready', {
+                        roomId: numericRoomId,
+                        password: nekoSession.password,
                     });
                 }
             } catch (err) {
@@ -195,7 +206,7 @@ export function initSocketServer(httpServer) {
             leaveCurrentRoom();
         });
 
-        socket.on('room:set_mode', ({ roomId, mode }) => {
+        socket.on('room:set_mode', async ({ roomId, mode }) => {
             const numericRoomId = Number(roomId);
             if (currentRoomId !== numericRoomId) return;
             const state = getOrCreateLiveRoom(numericRoomId);
@@ -207,16 +218,42 @@ export function initSocketServer(httpServer) {
                 socket.emit('room:error', { error: 'Stop active screen streams before starting Neko' });
                 return;
             }
+            if (mode === 'neko') {
+                io.to(`room:${numericRoomId}`).emit('room:notice', {
+                    message: 'Starting virtual browser...',
+                });
+                try {
+                    const result = await startNeko(numericRoomId, user.id);
+                    if (!result.ok) {
+                        socket.emit('room:error', { error: 'Neko is busy in another room' });
+                        return;
+                    }
+                    state.mode = 'neko';
+                    state.controllerId = user.id;
+                    for (const u of state.users.values()) {
+                        u.streaming = false;
+                        u.activity = u.id === state.controllerId ? 'neko control' : 'watching stream';
+                    }
+                    io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+                    io.to(`room:${numericRoomId}`).emit('neko:ready', {
+                        roomId: numericRoomId,
+                        password: result.password,
+                    });
+                    console.log(`[neko] ready in room ${numericRoomId}`);
+                } catch (err) {
+                    console.error('startNeko failed:', err);
+                    socket.emit('room:error', { error: 'Failed to start Neko container' });
+                }
+                return;
+            }
+            if (state.mode === 'neko') {
+                stopNeko(numericRoomId).catch((err) => console.error('stopNeko failed:', err));
+            }
             state.mode = mode;
-
-            state.controllerId = mode === 'neko' ? user.id : null;
+            state.controllerId = null;
             for (const u of state.users.values()) {
                 u.streaming = false;
-                if (mode === 'idle') {
-                    u.activity = 'in lounge';
-                } else if (mode === 'neko') {
-                    u.activity = u.id === state.controllerId ? 'neko control' : 'watching stream';
-                }
+                u.activity = 'in lounge';
             }
             io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
         });

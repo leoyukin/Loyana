@@ -12,6 +12,10 @@ export default defineConfig({
         target: 'http://localhost:3001',
         ws: true,
       },
+      '/neko': {
+        target: 'http://localhost:3001',
+        ws: true,
+      }
     }
   }
 })
