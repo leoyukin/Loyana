@@ -191,15 +191,21 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
             }
         }
         function handlePeerLeft() {
+            setSpeaking((s) => ({ ...s, remote: false }));
             closePeer();
+        }
+        function handleRemoteSpeaking({ speaking: isTalking }) {
+            setSpeaking((s) => ({ ...s, remote: Boolean(isTalking) }));
         }
         socket.on('voice:peers', handlePeers);
         socket.on('voice:signal', handleSignal);
         socket.on('voice:peer-left', handlePeerLeft);
+        socket.on('voice:speaking', handleRemoteSpeaking)
         return () => {
             socket.off('voice:peers', handlePeers);
             socket.off('voice:signal', handleSignal);
             socket.off('voice:peer-left', handlePeerLeft);
+            socket.off('voice:speaking', handleRemoteSpeaking)
             closePeer();
         };
     }, [socket, roomId, showToast]);
@@ -216,6 +222,7 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
         if (micOn) {
 
             if (micTrackRef.current) micTrackRef.current.enabled = false;
+            socket?.emit('voice:speaking', { roomId, speaking: false });
             setMicOn(false);
             return;
         }
@@ -224,9 +231,10 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
                 const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
                 micStreamRef.current = stream;
                 micTrackRef.current = stream.getAudioTracks()[0];
-                stopLocalWatchRef.current = watchLevel(stream, (v) =>
-                    setSpeaking((s) => ({ ...s, local: v }))
-                );
+                stopLocalWatchRef.current = watchLevel(stream, (v) => {
+                    setSpeaking((s) => ({ ...s, local: v }));
+                    socket?.emit('voice:speaking', { roomId, speaking: v });
+                });
 
                 if (senderRef.current) await senderRef.current.replaceTrack(micTrackRef.current);
             }
@@ -235,7 +243,7 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
         } catch {
             showToast('Microphone blocked or unavailable: check your browser permissions', 'error');
         }
-    }, [micOn, showToast]);
+    }, [micOn, showToast, roomId, socket]);
     const toggleDeafen = useCallback(() => setDeafened((d) => !d), []);
     return { micOn, deafened, toggleMic, toggleDeafen, connection, speaking };
 }

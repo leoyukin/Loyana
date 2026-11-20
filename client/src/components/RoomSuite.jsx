@@ -9,8 +9,8 @@ import {
 } from '../api/rooms.js';
 import LoadingDots from './LoadingDots.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
-
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, TrashIcon, GhostIcon } from './Icons.jsx';
+import useScreenShare from "../hooks/useScreenShare.js";
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -18,6 +18,9 @@ function parseSqliteDate(isoString) {
         : `${isoString.replace(' ', 'T')}Z`;
     return new Date(normalized);
 }
+
+
+
 function formatDateLabel(isoString) {
     const msgDate = parseSqliteDate(isoString);
     const today = new Date();
@@ -30,6 +33,34 @@ function formatDateLabel(isoString) {
 function formatTime(isoString) {
     const d = parseSqliteDate(isoString);
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function StreamVideo({ stream, muted = false, volume = 1, className = '' }) {
+    const videoRef = useRef(null);
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream || null;
+        if (!stream) return;
+        video.muted = muted;
+        video.play().catch(() => {
+
+            video.muted = true;
+            video.play().catch(() => { });
+            if (!muted) {
+                const unmuteOnClick = () => {
+                    if (videoRef.current) videoRef.current.muted = false;
+                };
+                window.addEventListener('pointerdown', unmuteOnClick, { once: true });
+            }
+        });
+    }, [stream, muted]);
+    useEffect(() => {
+        if (videoRef.current) {
+            videoRef.current.volume = volume;
+        }
+    }, [volume]);
+    return <video ref={videoRef} autoPlay playsInline muted={muted} className={className} />;
 }
 export default function RoomSuite({
     room,
@@ -52,11 +83,13 @@ export default function RoomSuite({
     const [stickers, setStickers] = useState([]);
     const [deleteMode, setDeleteMode] = useState(false);
     const [showStickerTray, setShowStickerTray] = useState(false);
-    const [mobileDrawer, setMobileDrawer] = useState(null); // null | 'left' | 'right'
+    const [mobileDrawer, setMobileDrawer] = useState(null);
+    const remoteStreamer = liveState.activeUsers.find((u) => u.id !== user.id && u.streaming);
     const amIStreaming = liveState.activeUsers.some((u) => u.id === user.id && u.streaming);
     const isHoldingNeko = liveState.mode === 'neko' && liveState.controllerId === user.id;
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showSelfPip, setShowSelfPip] = useState(true);
+    const [hidePreview, setHidePreview] = useState(false);
     const [lowPowerMode, setLowPowerMode] = useState(false);
     const [virtualUrl, setVirtualUrl] = useState('https://loyana.xyz/watch-party');
     const [remoteCursor, setRemoteCursor] = useState({ x: 50, y: 50, username: '' });
@@ -69,6 +102,26 @@ export default function RoomSuite({
         roomId: room.id,
         showToast,
     });
+    const {
+        localStream,
+        remoteStream,
+        streamLabel,
+        fps,
+        changeFps,
+        streamLowPower,
+        toggleStreamLowPower,
+        toggleScreenShare,
+        changeStreamSource,
+        stopScreenShare,
+        streamStats,
+    } = useScreenShare({
+        socket,
+        roomId: room.id,
+        showToast,
+    });
+    const [swapStreams, setSwapStreams] = useState(false);
+    const [mediaVolume, setMediaVolume] = useState(0.8);
+    const viewportRef = useRef(null);
     useEffect(() => {
         let cancelled = false;
         getRoomMessages(room.id)
@@ -132,7 +185,7 @@ export default function RoomSuite({
             cancelled = true;
         };
     }, [room.id, socket, showToast]);
-    // Sync your online/away status to the room whenever myStatus changes
+
     useEffect(() => {
         if (socket) {
             socket.emit('room:sync_presence');
@@ -166,13 +219,17 @@ export default function RoomSuite({
     }
     function handleSetMode(targetMode) {
         if (!socket) return;
+        if (localStream) stopScreenShare();
         const nextMode = liveState.mode === targetMode ? 'idle' : targetMode;
         socket.emit('room:set_mode', { roomId: room.id, mode: nextMode });
     }
 
     function handleToggleStream() {
-        if (!socket) return;
-        socket.emit('room:toggle_stream', { roomId: room.id });
+        if (liveState.mode === 'neko') {
+            showToast('Stop Neko before starting a screen stream', 'error');
+            return;
+        }
+        toggleScreenShare();
     }
     function handleTakeControl() {
         if (!socket) return;
@@ -206,6 +263,13 @@ export default function RoomSuite({
         socket.emit('chat:delete', { messageId });
     }
 
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            viewportRef.current?.requestFullscreen?.().catch(() => { });
+        } else {
+            document.exitFullscreen?.();
+        }
+    }
 
     async function handleStickerUpload(e) {
         const file = e.target.files?.[0];
@@ -236,7 +300,7 @@ export default function RoomSuite({
     const mergedMembers = Array.from(mergedMembersMap.values());
     const memberSlots = [mergedMembers[0] || user, mergedMembers[1] || null];
     return (
-        <div className="suite-layout">
+        <div className={`suite-layout`}>
             {mobileDrawer && (
                 <div className="suite-drawer-backdrop" onClick={() => setMobileDrawer(null)} />
             )}
@@ -336,6 +400,84 @@ export default function RoomSuite({
                         {amIStreaming ? 'stop streaming' : 'start streaming'}
                     </button>
                 </div>
+                {localStream && (
+                    <div className="suite-box">
+                        <div className="suite-section-title">Currently streaming:</div>
+                        <div className="suite-stream-label-text" title={streamLabel}>
+                            {streamLabel}
+                        </div>
+                        <div className="suite-fps-group">
+                            {[15, 30, 60].map((val) => (
+                                <button
+                                    key={val}
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${fps === val ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => changeFps(val)}
+                                >
+                                    {val}fps
+                                </button>
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            className="switch-mode-btn suite-channel-btn"
+                            onClick={changeStreamSource}
+                        >
+                            change stream
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`switch-mode-btn suite-channel-btn ${streamLowPower ? 'icon-box-btn-active' : ''}`}
+                            onClick={toggleStreamLowPower}
+                        >
+                            {streamLowPower ? 'low power: on' : 'low power mode'}
+                        </button>
+                        <button
+                            type="button"
+                            className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setHidePreview((prev) => !prev)}
+                        >
+                            {hidePreview ? 'show preview' : 'hide preview'}
+                        </button>
+                    </div>
+                )}
+
+                {(remoteStream || remoteStreamer) && (
+                    <div className="suite-box">
+                        <div className="suite-section-title">Currently watching:</div>
+                        <div className="suite-stream-label-text" title={remoteStreamer?.streamLabel || remoteStreamer?.username}>
+                            {remoteStreamer?.streamLabel || remoteStreamer?.username || 'stream'}
+                        </div>
+                        <label className="suite-vol-control">
+                            <span>vol {Math.round(mediaVolume * 100)}%</span>
+                            <input
+                                type="range"
+                                min="0"
+                                max="1"
+                                step="0.05"
+                                value={mediaVolume}
+                                onChange={(e) => setMediaVolume(Number(e.target.value))}
+                            />
+                        </label>
+                    </div>
+                )}
+                {liveState.mode === 'neko' && (
+                    <div className="suite-box">
+                        <div className="suite-section-title">Neko audio:</div>
+                        <label className="suite-vol-control">
+                            <span>vol {Math.round(mediaVolume * 100)}%</span>
+                            <input
+                                type="range"
+                                min="0"
+                                max="1"
+                                step="0.05"
+                                value={mediaVolume}
+                                onChange={(e) => setMediaVolume(Number(e.target.value))}
+                            />
+                        </label>
+                    </div>
+                )}
                 {/* Bottom Hardware */}
                 <div className="suite-dock-card">
                     <div className="suite-dock">
@@ -380,8 +522,13 @@ export default function RoomSuite({
                         >
                             <MenuIcon />
                         </button>
-                        <span className="hub-badge">{room.name}</span>
-                        <span className="role-pill">1080 60 web</span>
+                        <span className="role-pill">
+                            {streamStats?.width
+                                ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
+                                : liveState.mode === 'neko'
+                                    ? '1080 60 neko'
+                                    : '1080 60 web'}
+                        </span>
                     </div>
                     <div className="suite-stage-titles">
                         <button
@@ -403,7 +550,18 @@ export default function RoomSuite({
                     </div>
                 </div>
                 {/* Main Browser / Stream Viewport */}
-                <div className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}>
+                <div
+                    ref={viewportRef}
+                    className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}
+                >
+                    <button
+                        type="button"
+                        className="role-pill clickable suite-fullscreen-btn"
+                        onClick={toggleFullscreen}
+                        title="Toggle Fullscreen"
+                    >
+                        <MaximizeIcon />
+                    </button>
                     {liveState.mode === 'idle' && (
                         <div className="suite-standby">
                             <div className="hub-badge">no activity</div>
@@ -412,6 +570,7 @@ export default function RoomSuite({
                             </p>
                         </div>
                     )}
+
                     {liveState.mode === 'neko' && (
                         <div className="neko-os-window">
                             <div className="neko-os-titlebar">
@@ -458,15 +617,50 @@ export default function RoomSuite({
                                     </div>
                                 )}
                             </div>
+
+
                         </div>
                     )}
+
                     {liveState.mode === 'stream' && (
-                        <div className="suite-standby">
-                            <div className="hub-badge">live stream stage</div>
-                            <p className="server-telemetry">
-                                {liveState.activeUsers.filter((u) => u.streaming).map((u) => u.username).join(' & ') || 'stream ready'}
-                            </p>
-                            {amIStreaming && (
+                        <div className="suite-stream-stage">
+                            {remoteStream && (!localStream || !swapStreams) ? (
+                                <StreamVideo
+                                    stream={remoteStream}
+                                    muted={deafened}
+                                    className="suite-stream-video"
+                                    volume={mediaVolume}
+                                />
+                            ) : localStream ? (
+                                hidePreview ? (
+                                    <div className="suite-standby">
+                                        <div className="hub-badge">saving power</div>
+                                        <p className="server-telemetry">
+                                            preview hidden — streaming {streamLabel}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <StreamVideo
+                                        stream={localStream}
+                                        muted
+                                        className="suite-stream-video"
+                                        volume={mediaVolume}
+                                    />
+                                )
+                            ) : (
+                                <div className="suite-standby">
+                                    <div className="hub-badge">connecting stream...</div>
+                                    <p className="server-telemetry">
+                                        {liveState.activeUsers
+                                            .filter((u) => u.streaming)
+                                            .map((u) => u.username)
+                                            .join(' & ') || 'waiting for video track'}
+                                    </p>
+                                </div>
+                            )}
+                            {/* Bottom-Right */}
+                            {localStream && (
+
                                 <div className="suite-pip-tray">
                                     <button
                                         type="button"
@@ -477,7 +671,21 @@ export default function RoomSuite({
                                         {showSelfPip ? '👁 hide' : '👁 show'}
                                     </button>
                                     {showSelfPip && (
-                                        <div className="suite-pip-box">your stream</div>
+                                        <div
+                                            className={`suite-pip-box ${remoteStream ? 'clickable' : ''}`}
+                                            onClick={() => remoteStream && setSwapStreams((s) => !s)}
+                                            title={remoteStream ? 'Click to swap main stage & PiP' : 'Your active stream'}
+                                        >
+                                            <StreamVideo
+                                                stream={swapStreams && remoteStream ? remoteStream : localStream}
+                                                muted={!(swapStreams && remoteStream) || deafened}
+                                                className="suite-pip-video"
+                                                volume={mediaVolume}
+                                            />
+                                            <span className="suite-pip-label">
+                                                {swapStreams && remoteStream ? 'their stream' : 'your stream'}
+                                            </span>
+                                        </div>
                                     )}
                                 </div>
                             )}
