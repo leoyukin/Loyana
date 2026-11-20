@@ -90,13 +90,10 @@ export default function RoomSuite({
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showSelfPip, setShowSelfPip] = useState(true);
     const [hidePreview, setHidePreview] = useState(false);
-    const [lowPowerMode, setLowPowerMode] = useState(false);
-    const [virtualUrl, setVirtualUrl] = useState('https://loyana.xyz/watch-party');
-    const [remoteCursor, setRemoteCursor] = useState({ x: 50, y: 50, username: '' });
+    const [nekoPassword, setNekoPassword] = useState(null);
     const chatFeedRef = useRef(null);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
-    const controllerUser = liveState.activeUsers.find((u) => u.id === liveState.controllerId);
     const { micOn, deafened, toggleMic, toggleDeafen, connection, speaking } = useVoiceChat({
         socket,
         roomId: room.id,
@@ -139,6 +136,7 @@ export default function RoomSuite({
             function handleRoomState(state) {
                 if (Number(state.roomId) === Number(room.id)) {
                     setLiveState(state);
+                    if (state.mode !== 'neko') setNekoPassword(null);
                 }
             }
             function handleChatMessage(msg) {
@@ -149,11 +147,13 @@ export default function RoomSuite({
             function handleRoomNotice(payload) {
                 if (payload?.message) showToast(payload.message, 'success');
             }
-            function handleRemoteCursor(payload) {
-                setRemoteCursor(payload);
-            }
             function handleRoomError(payload) {
                 if (payload?.error) showToast(payload.error, 'error');
+            }
+            function handleNekoReady(payload) {
+                if (Number(payload.roomId) === Number(room.id) && payload.password) {
+                    setNekoPassword(payload.password);
+                }
             }
             function handleMessageDeleted({ id, deletedAt }) {
                 setMessages((prev) =>
@@ -167,7 +167,7 @@ export default function RoomSuite({
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
             socket.on('room:notice', handleRoomNotice);
-            socket.on('neko:cursor', handleRemoteCursor);
+            socket.on('neko:ready', handleNekoReady);
             socket.on('room:error', handleRoomError);
             socket.on('chat:message_deleted', handleMessageDeleted);
             return () => {
@@ -176,7 +176,7 @@ export default function RoomSuite({
                 socket.off('room:state', handleRoomState);
                 socket.off('chat:message', handleChatMessage);
                 socket.off('room:notice', handleRoomNotice);
-                socket.off('neko:cursor', handleRemoteCursor);
+                socket.off('neko:ready', handleNekoReady);
                 socket.off('room:error', handleRoomError);
                 socket.off('chat:message_deleted', handleMessageDeleted);
             };
@@ -234,16 +234,6 @@ export default function RoomSuite({
     function handleTakeControl() {
         if (!socket) return;
         socket.emit('room:take_control', { roomId: room.id });
-    }
-    function handleViewportMouseMove(e) {
-        if (liveState.mode !== 'neko' || !socket) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-        const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
-        if (liveState.controllerId === user.id) {
-            setRemoteCursor({ x, y, username: user.username });
-            socket.emit('neko:cursor', { roomId: room.id, x, y });
-        }
     }
     function handleSendChat(e) {
         e.preventDefault();
@@ -462,22 +452,6 @@ export default function RoomSuite({
                         </label>
                     </div>
                 )}
-                {liveState.mode === 'neko' && (
-                    <div className="suite-box">
-                        <div className="suite-section-title">Neko audio:</div>
-                        <label className="suite-vol-control">
-                            <span>vol {Math.round(mediaVolume * 100)}%</span>
-                            <input
-                                type="range"
-                                min="0"
-                                max="1"
-                                step="0.05"
-                                value={mediaVolume}
-                                onChange={(e) => setMediaVolume(Number(e.target.value))}
-                            />
-                        </label>
-                    </div>
-                )}
                 {/* Bottom Hardware */}
                 <div className="suite-dock-card">
                     <div className="suite-dock">
@@ -522,6 +496,7 @@ export default function RoomSuite({
                         >
                             <MenuIcon />
                         </button>
+                        <span className="hub-badge">{room.name}</span>
                         <span className="role-pill">
                             {streamStats?.width
                                 ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
@@ -572,56 +547,25 @@ export default function RoomSuite({
                     )}
 
                     {liveState.mode === 'neko' && (
-                        <div className="neko-os-window">
-                            <div className="neko-os-titlebar">
-                                <span>
-                                    neko-browser.exe — [controller: <b>{controllerUser?.username || 'none'}</b>]
-                                </span>
-                                <span className="server-telemetry">
-                                    {lowPowerMode ? 'LOW POWER' : 'SYNCED'}
-                                </span>
-                            </div>
-                            <div className="neko-os-urlbar">
-                                <input
-                                    type="text"
-                                    className="retro-input neko-url-input"
-                                    value={virtualUrl}
-                                    onChange={(e) => setVirtualUrl(e.target.value)}
-                                />
-                            </div>
-                            <div className="neko-os-canvas" onMouseMove={handleViewportMouseMove}>
-                                <div className="suite-standby">
-                                    <div className="hub-badge">virtual browser viewport</div>
-                                    <p className="server-telemetry">{virtualUrl}</p>
+                        nekoPassword ? (
+                            <iframe
+                                src={`/neko/?usr=${encodeURIComponent(user.username)}&pwd=${encodeURIComponent(nekoPassword)}&embed=1`}
+                                title="Neko Virtual Browser"
+                                className="neko-iframe"
+                                allow="autoplay; fullscreen; clipboard-read; clipboard-write"
+                                allowFullScreen
+                            />
+                        ) : (
+                            <div className="suite-standby">
+                                <div className="hub-badge">
+                                    starting neko <LoadingDots />
                                 </div>
-                                {/* Live Shared Remote */}
-                                {controllerUser && (
-                                    <div
-                                        className="neko-remote-cursor"
-                                        style={{
-                                            left: `${remoteCursor.x}%`,
-                                            top: `${remoteCursor.y}%`,
-                                        }}
-                                    >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                                            <path
-                                                d="M4 3L11.5 20L14.5 13.5L21 10.5L4 3Z"
-                                                fill="var(--accent-lavender)"
-                                                stroke="#0a0b12"
-                                                strokeWidth="2"
-                                            />
-                                        </svg>
-                                        <span className="neko-cursor-tag">
-                                            {remoteCursor.username || controllerUser.username}
-                                        </span>
-                                    </div>
-                                )}
+                                <p className="server-telemetry">
+                                    booting virtual browser container...
+                                </p>
                             </div>
-
-
-                        </div>
+                        )
                     )}
-
                     {liveState.mode === 'stream' && (
                         <div className="suite-stream-stage">
                             {remoteStream && (!localStream || !swapStreams) ? (
@@ -692,21 +636,6 @@ export default function RoomSuite({
                         </div>
                     )}
                 </div>
-                {/* Conditional Browser Controls */}
-                {liveState.mode === 'neko' && (
-                    <div className="suite-browser-controls">
-                        <button type="button" className="switch-mode-btn" onClick={handleTakeControl}>
-                            {liveState.controllerId === user.id ? 'holding control' : 'take control'}
-                        </button>
-                        <button
-                            type="button"
-                            className="switch-mode-btn"
-                            onClick={() => setLowPowerMode((p) => !p)}
-                        >
-                            {lowPowerMode ? 'low power: on' : 'low power mode'}
-                        </button>
-                    </div>
-                )}
                 {/* Bottom 2 PFP */}
                 <div className="suite-pfp-row">
                     {memberSlots.map((member, idx) => {

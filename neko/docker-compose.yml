@@ -1,0 +1,17 @@
+services:
+  neko:
+    image: ghcr.io/m1k1o/neko/firefox:latest
+    shm_size: 2gb
+    mem_limit: 2g
+    ports:
+      - "8080:8080"
+      - "52000-52100:52000-52100/udp"
+    environment:
+      NEKO_WEBRTC_EPR: 52000-52100
+      NEKO_WEBRTC_NAT1TO1: ${NEKO_NAT1TO1:-127.0.0.1}
+      NEKO_MEMBER_PROVIDER: multiuser
+      NEKO_MEMBER_MULTIUSER_USER_PASSWORD: ${NEKO_USER_PASSWORD}
+      NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD: ${NEKO_ADMIN_PASSWORD}
+      NEKO_DESKTOP_SCREEN: 1280x720@30
+      NEKO_SERVER_PROXY: "true"
+      NEKO_SERVER_PATH_PREFIX: /neko
