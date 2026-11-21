@@ -16,7 +16,7 @@ async function cropImageFile(file, zoom, posX, posY, outW, outH) {
             const dy = (outH - drawH) / 2 + (posY / 100) * (drawH - outH);
             ctx.drawImage(img, dx, dy, drawW, drawH);
             canvas.toBlob((blob) => {
-                resolve(new File([blob], file.name, { type: 'image/png' }));
+                resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.png'), { type: 'image/png' }));
             }, 'image/png');
         };
         img.src = URL.createObjectURL(file);
@@ -85,11 +85,11 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
             formData.append('displayName', displayName);
             formData.append('bio', bio);
             if (avatarFile) {
-                const finalAvatar = await cropImageFile(avatarFile, avatarZoom, 0, avatarPosX, avatarPosY, 256, 256);
+                const finalAvatar = await cropImageFile(avatarFile, avatarZoom, avatarPosX, avatarPosY, 256, 256);
                 formData.append('avatar', finalAvatar);
             }
             if (bannerFile) {
-                const finalBanner = await cropImageFile(bannerFile, bannerZoom, 0, bannerPosX, bannerPosY, 640, 220);
+                const finalBanner = await cropImageFile(bannerFile, bannerZoom, bannerPosX, bannerPosY, 640, 220);
                 formData.append('banner', finalBanner);
             }
             const data = await updateProfile(formData);
