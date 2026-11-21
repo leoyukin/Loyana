@@ -38,7 +38,7 @@ export async function startNeko(roomId, ownerId) {
     const password = crypto.randomBytes(12).toString('hex');
     const adminPassword = crypto.randomBytes(12).toString('hex');
     try {
-        await run('DOCKER_BIN', ['compose', '-f', COMPOSE_FILE, 'up', '-d'], {
+        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'up', '-d'], {
             env: {
                 ...process.env,
                 NEKO_USER_PASSWORD: password,
@@ -57,7 +57,7 @@ export async function startNeko(roomId, ownerId) {
 export async function stopNeko(roomId) {
     if (!releaseLease(roomId)) return;
     session = null;
-    await run('DOCKER_BIN', ['compose', '-f', COMPOSE_FILE, 'down']);
+    await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down']);
 }
 
 export function getNekoSession(roomId) {
@@ -68,7 +68,7 @@ export function getNekoSession(roomId) {
 }
 export async function cleanupNekoOnBoot() {
     try {
-        await run('DOCKER_BIN', ['compose', '-f', COMPOSE_FILE, 'down']);
+        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down']);
     } catch {
         // 
     }
