@@ -39,6 +39,8 @@ async function purgeExpiredGhostMessages() {
 export async function verifyRoomMember(userId, roomId) {
     const member = await db('room_members')
         .where({ room_id: roomId, user_id: userId, status: 'accepted' })
+        .whereNull('rooms.deleted_at')
+        .select('room_members.*')
         .first();
     if (!member) {
         const err = new Error('You do not have access to this room');
@@ -47,13 +49,17 @@ export async function verifyRoomMember(userId, roomId) {
     }
     return member;
 }
+
+
 export async function listUserRooms(userId) {
+    await purgeExpiredDeletedRooms();
     const memberRows = await db('room_members')
         .where({ user_id: userId, status: 'accepted' });
     if (memberRows.length === 0) return [];
     const roomIds = memberRows.map((r) => r.room_id);
     const rooms = await db('rooms')
         .whereIn('id', roomIds)
+        .whereNull('deleted_at')
         .orderBy('created_at', 'asc');
     const allMembers = await db('room_members')
         .join('users', 'room_members.user_id', 'users.id')
@@ -117,7 +123,7 @@ export async function createRoom(ownerId, { name, avatarUrl, bannerUrl }) {
     return rooms.find((r) => r.id === roomId);
 }
 export async function deleteRoom(userId, roomId) {
-    const room = await db('rooms').where({ id: roomId }).first();
+    const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
     if (!room) {
         const err = new Error('Room not found');
         err.status = 404;
@@ -128,13 +134,13 @@ export async function deleteRoom(userId, roomId) {
         err.status = 403;
         throw err;
     }
-    await deleteOldUpload(room.avatar_url);
-    await deleteOldUpload(room.banner_url);
-    await db('rooms').where({ id: roomId }).del();
+    await db('rooms')
+        .where({ id: roomId })
+        .update({ deleted_at: new Date().toISOString() });
     return { deleted: true };
 }
 export async function inviteFriendToRoom(ownerId, roomId, rawUsername) {
-    const room = await db('rooms').where({ id: roomId }).first();
+    const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
     if (!room) {
         const err = new Error('Room not found');
         err.status = 404;
@@ -186,6 +192,7 @@ export async function getPendingRoomInvites(userId) {
         .join('profiles', 'users.id', 'profiles.user_id')
         .where('room_members.user_id', userId)
         .andWhere('room_members.status', 'pending')
+        .whereNull('rooms.deleted_at')
         .orderBy('room_members.created_at', 'desc')
         .select(
             'room_members.id as inviteId',
@@ -305,6 +312,22 @@ export async function softDeleteMessage(userId, messageId) {
         id: msg.id,
         roomId: msg.room_id,
         deletedAt,
+    }
+
+}
+
+export async function purgeExpiredDeletedRooms() {
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const expired = await db('rooms')
+        .whereNotNull('deleted_at')
+        .andWhere('deleted_at', '<=', oneHourAgo);
+
+    for (const room of expired) {
+        await deleteOldUpload(room.avatar_url);
+        await deleteOldUpload(room.banner_url);
+    }
+    if (expired.length > 0) {
+        await db('rooms').whereIn('id', expired.map((r) => r.id)).del();
     }
 
 }

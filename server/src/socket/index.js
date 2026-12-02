@@ -7,6 +7,7 @@ import * as roomService from '../services/room.service.js';
 import { startNeko, stopNeko, getNekoSession } from '../services/neko.service.js';
 
 const liveRooms = new Map();
+let ioInstance = null;
 
 function getOrCreateLiveRoom(roomId) {
     if (!liveRooms.has(roomId)) {
@@ -49,6 +50,7 @@ export function initSocketServer(httpServer) {
         },
     });
 
+    ioInstance = io;
     io.engine.use(sessionMiddleware);
 
     io.on('connection', async (socket) => {
@@ -338,4 +340,20 @@ export function initSocketServer(httpServer) {
         });
     });
     return io;
+}
+
+export function resetRoomFromNeko(roomId) {
+    const state = liveRooms.get(Number(roomId));
+    if (!state || state.mode !== 'neko') return;
+    state.mode = 'idle';
+    state.controllerId = null;
+    for (const u of state.users.values()) {
+        u.activity = 'in lounge';
+    }
+    if (ioInstance) {
+        ioInstance.to(`room:${roomId}`).emit('room:state', serializeRoomState(Number(roomId)));
+        ioInstance.to(`room:${roomId}`).emit('room:notice', {
+            message: 'Virtual browser was stopped by an admin',
+        });
+    }
 }

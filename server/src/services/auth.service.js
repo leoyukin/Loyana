@@ -21,13 +21,21 @@ export async function registerUser({ email, username, password, inviteCode }) {
         throw err;
     }
 
-    if (invite.used_by !== null) {
-        const err = new Error('Invite code has already been used');
+    if (invite.is_revoked) {
+        const err = new Error('Invite code has been revoked');
         err.status = 400;
         throw err;
     }
 
-    if (new Date(invite.expires_at) < new Date()) {
+    const usedUpSingle = invite.max_uses === 1 && invite.used_by !== null;
+    const usedUpCount = invite.max_uses !== null && invite.use_count >= invite.max_uses;
+    if (usedUpSingle || usedUpCount) {
+        const err = new Error('Invite code has reached its usage limit');
+        err.status = 400;
+        throw err;
+    }
+
+    if (!invite.never_expires && new Date(invite.expires_at) < new Date()) {
         const err = new Error('Invite code has expired');
         err.status = 400;
         throw err;
@@ -66,7 +74,10 @@ export async function registerUser({ email, username, password, inviteCode }) {
     // Mark the invite code = used(newUser)
     await db('invite_codes')
         .where({ id: invite.id })
-        .update({ used_by: userId });
+        .update({
+            used_by: userId,
+            use_count: (invite.use_count || 0) + 1,
+        });
 
     const newUser = await db('users').where({ id: userId }).first();
     return sanitizeUser(newUser);

@@ -6,6 +6,8 @@ import profileRoutes from './routes/profile.routes.js';
 import friendRoutes from './routes/friend.routes.js';
 import presenceRoutes from './routes/presence.routes.js';
 import roomRoutes from './routes/room.routes.js';
+import adminRoutes from './routes/admin.routes.js';
+import ticketRoutes from './routes/ticket.routes.js';
 import { requireNekoAccess, nekoProxy } from './middleware/nekoProxy.js';
 
 const app = express();
@@ -46,6 +48,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/presence', presenceRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/tickets', ticketRoutes);
 app.use('/api/rooms', roomRoutes);
 
 if (process.env.SERVE_CLIENT === 'true') {
