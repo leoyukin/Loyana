@@ -1,4 +1,4 @@
-async function handleResponse(res) {
+export async function handleResponse(res) {
     const data = await res.json();
     if (!res.ok) {
         throw new Error(data.error || `Request failed: ${res.status}`);

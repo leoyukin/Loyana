@@ -1,26 +1,40 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { io } from "socket.io-client";
-import { getLoginAttempts, logout } from "../api/auth.js";
-import ProfileModal from "./ProfileModal.jsx";
-import CreateRoomModal from "./CreateRoomModal.jsx";
-import RoomSuite from "./RoomSuite.jsx";
-import LoadingDots from "./LoadingDots.jsx";
-import { getProfile } from "../api/profile.js";
-import usePresence from "../hooks/usePresence.js";
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { io } from 'socket.io-client';
+import { getLoginAttempts, logout } from '../api/auth.js';
+import ProfileModal from './ProfileModal.jsx';
+import CreateRoomModal from './CreateRoomModal.jsx';
+import RoomSuite from './RoomSuite.jsx';
+import LoadingDots from './LoadingDots.jsx';
+import TicketModal from './TicketModal.jsx';
+import AdminConsole from './AdminConsole.jsx';
+import { getProfile } from '../api/profile.js';
+import { submitBugTicket } from '../api/tickets.js';
+import usePresence from '../hooks/usePresence.js';
 import {
     getFriends,
     getFriendRequests,
     sendFriendRequest,
     acceptFriendRequest,
     rejectFriendRequest,
-} from "../api/friends.js";
+} from '../api/friends.js';
 import {
     getRooms,
     getRoomInvites,
     acceptRoomInvite,
     rejectRoomInvite,
-} from "../api/rooms.js";
-import { UsersIcon, SettingsIcon, UserPlusIcon, BellIcon } from "./Icons.jsx";
+} from '../api/rooms.js';
+import {
+    UsersIcon,
+    SettingsIcon,
+    UserPlusIcon,
+    BellIcon,
+    AlertTriangleIcon,
+    MenuIcon,
+} from './Icons.jsx';
+import TiltCard from './TiltCard.jsx';
+import * as adminInput from '../api/admin.js'
+const APP_VERSION = 'v0.9';
+
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
     const [friends, setFriends] = useState([]);
@@ -29,22 +43,78 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [roomInvites, setRoomInvites] = useState([]);
     const [activeCounts, setActiveCounts] = useState({});
     const [activeRoom, setActiveRoom] = useState(null);
+
+    // Sidebar
+    const [sidebarExpanded, setSidebarExpanded] = useState(() => window.innerWidth > 900);
+    const [mobileRailOpen, setMobileRailOpen] = useState(false);
+    // Palette state ('y2k' | 'dark' | 'sakura')
+    const [palette, setPalette] = useState(() => {
+        const saved = localStorage.getItem('loyana_palette');
+        return saved === 'dark' || saved === 'sakura' ? saved : 'y2k';
+    });
+
+
     const [showCreateRoom, setShowCreateRoom] = useState(false);
-    const [showFriends, setShowFriends] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
+    const [showTicketModal, setShowTicketModal] = useState(false);
+    const [showAdminConsole, setShowAdminConsole] = useState(user.role === 'admin');
     const [selectedProfile, setSelectedProfile] = useState(null);
     const [canEditModal, setCanEditModal] = useState(false);
+
+    // Admin state — Dojo Step 3: populate from client/src/api/admin.js!
     const [attempts, setAttempts] = useState([]);
+    const [adminOverview, setAdminOverview] = useState(null);
+    const [adminInvites, setAdminInvites] = useState([]);
+    const [adminUsers, setAdminUsers] = useState([]);
+    const [deletedRooms, setDeletedRooms] = useState([]);
+    const [tickets, setTickets] = useState([]);
+
     const [friendSearch, setFriendSearch] = useState('');
     const [toast, setToast] = useState(null);
     const [socket, setSocket] = useState(null);
     const myStatus = usePresence();
     const toastTimerRef = useRef(null);
+
     const showToast = useCallback((message, type = 'success') => {
         setToast({ message, type });
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         toastTimerRef.current = setTimeout(() => setToast(null), 3500);
     }, []);
+
+    const refreshAdminData = useCallback(async () => {
+        if (user.role !== 'admin') return;
+        try {
+            const [attemptsData,
+                overviewData,
+                invitesData,
+                usersData,
+                deletedData,
+                ticketsData] = await Promise.all([
+                    getLoginAttempts(),
+                    adminInput.getAdminOverview(),
+                    adminInput.getAdminInvites(),
+                    adminInput.getAdminUsers(),
+                    adminInput.getDeletedRooms(),
+                    adminInput.getAdminTickets(),
+                ]);
+            setAttempts(attemptsData.attempts);
+            setAdminOverview(overviewData);
+            setAdminInvites(invitesData.invites);
+            setAdminUsers(usersData.users);
+            setDeletedRooms(deletedData.rooms);
+            setTickets(ticketsData.tickets);
+
+        } catch {
+            //
+        }
+
+    }, [user.role])
+    // Preview sync so clicking [Y2K] / [WARM] switches CSS variables immediately
+    useEffect(() => {
+        document.documentElement.dataset.theme = palette;
+        localStorage.setItem('loyana_palette', palette);
+    }, [palette]);
+
     async function refreshSocialData() {
         try {
             const [friendsData, requestsData, roomsData, invitesData] = await Promise.all([
@@ -58,9 +128,10 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             setRooms(roomsData.rooms);
             setRoomInvites(invitesData.invites);
         } catch {
-            // Silent background refresh
+            // 
         }
     }
+
     useEffect(() => {
         let cancelled = false;
         function loadSocial() {
@@ -79,18 +150,37 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                 })
                 .catch(() => { });
         }
+
         getProfile(user.username)
             .then((data) => {
                 if (!cancelled) setMyProfile(data.profile);
             })
             .catch(() => { });
+
         if (user.role === 'admin') {
-            getLoginAttempts()
-                .then((data) => {
-                    if (!cancelled) setAttempts(data.attempts.slice(0, 4));
+            Promise.all([getLoginAttempts(),
+            adminInput.getAdminOverview(),
+            adminInput.getAdminInvites(),
+            adminInput.getAdminUsers(),
+            adminInput.getDeletedRooms(),
+            adminInput.getAdminTickets()])
+                .then(([attemptsData,
+                    overviewData,
+                    invitesData,
+                    usersData,
+                    deletedData,
+                    ticketsData]) => {
+                    if (cancelled) return;
+                    setAttempts(attemptsData.attempts);
+                    setAdminOverview(overviewData);
+                    setAdminInvites(invitesData.invites);
+                    setAdminUsers(usersData.users);
+                    setDeletedRooms(deletedData.rooms);
+                    setTickets(ticketsData.tickets);
                 })
                 .catch(() => { });
         }
+
         loadSocial();
         const interval = setInterval(loadSocial, 8000);
         const newSocket = io({ withCredentials: true });
@@ -100,6 +190,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         newSocket.on('rooms:counts', (counts) => {
             if (!cancelled) setActiveCounts(counts || {});
         });
+
         return () => {
             cancelled = true;
             clearInterval(interval);
@@ -107,10 +198,12 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         };
     }, [user.username, user.role]);
+
     async function handleLogout() {
         await logout();
         onLogout();
     }
+
     async function handleAddFriend(e) {
         e.preventDefault();
         const username = friendSearch.trim();
@@ -123,16 +216,17 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             showToast(err.message, 'error');
         }
     }
+
     async function handleAcceptFriend(requestId, username) {
         try {
             await acceptFriendRequest(requestId);
             await refreshSocialData();
-            setShowFriends(true);
             showToast(`Added @${username} as a friend`, 'success');
         } catch (err) {
             showToast(err.message, 'error');
         }
     }
+
     async function handleRejectFriend(requestId) {
         try {
             await rejectFriendRequest(requestId);
@@ -142,6 +236,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             showToast(err.message, 'error');
         }
     }
+
     async function handleAcceptRoomInvite(inviteId, roomName) {
         try {
             await acceptRoomInvite(inviteId);
@@ -151,6 +246,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             showToast(err.message, 'error');
         }
     }
+
     async function handleRejectRoomInvite(inviteId) {
         try {
             await rejectRoomInvite(inviteId);
@@ -160,8 +256,122 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             showToast(err.message, 'error');
         }
     }
+
+    async function handleSubmitTicket({ subject, description }) {
+        await submitBugTicket({ subject, description });
+        if (user.role === 'admin') {
+            await refreshAdminData();
+        }
+        showToast('Bug report submitted!', 'success');
+    }
+
+
+    const adminHandlers = {
+        overview: adminOverview,
+        invites: adminInvites,
+        users: adminUsers,
+        deletedRooms,
+        tickets,
+        onRefreshAdmin: () => {
+            refreshAdminData()
+        },
+        onCreateInvite: async (payload) => {
+            try {
+                const data = await adminInput.createAdminInvite(payload);
+                await refreshAdminData();
+                showToast(`Created ${data.invite.code}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onRevokeInvite: async (inviteId) => {
+            try {
+                const data = await adminInput.revokeAdminInvite(inviteId);
+                await refreshAdminData();
+                showToast(`Revoked invite ${inviteId}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onDeleteInvite: async (inviteId) => {
+            try {
+                const data = await adminInput.deleteAdminInvite(inviteId);
+                await refreshAdminData();
+                showToast(`Deleted invite ${inviteId}`, 'success');
+                return data
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+
+        },
+        onChangeRole: async (userId, nextRole) => {
+            try {
+                const data = await adminInput.changeAdminUserRole(userId, nextRole);
+                await refreshAdminData();
+                showToast(`Changed user ${userId} role to ${nextRole}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onRestoreRoom: async (roomId) => {
+            try {
+                const data = await adminInput.restoreAdminRoom(roomId);
+                await refreshAdminData();
+                await refreshSocialData();
+                showToast(`Restored "${data.name}"`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onPurgeRoom: async (roomId) => {
+            try {
+                const data = await adminInput.purgeAdminRooms(roomId);
+                await refreshAdminData();
+                showToast(`Purged room ${roomId}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onForceStopNeko: async () => {
+            try {
+                const data = await adminInput.stopAdminNeko();
+                await refreshAdminData();
+                showToast(`Stopped Neko`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onToggleTicketStatus: async (ticketId, status) => {
+            try {
+                const data = await adminInput.updateAdminTicketStatus(ticketId, status);
+                await refreshAdminData();
+                showToast(`Updated ticket ${ticketId} & status ${status}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+        onDeleteTicket: async (ticketId) => {
+            try {
+                const data = await adminInput.deleteAdminTickets(ticketId);
+                await refreshAdminData();
+                showToast(`Deleted ticket ${ticketId}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        },
+    };
+
     const userInitials = user.username.slice(0, 2).toUpperCase();
     const totalNotifications = requests.length + roomInvites.length;
+
     function getStatus(profile) {
         if (!profile) return 'offline';
         if (profile.id === user.id) return myStatus;
@@ -173,29 +383,68 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         setActiveRoom(room);
         window.history.replaceState(null, '', `?room=${room.id}`);
     }
+
     function leaveRoom() {
         setActiveRoom(null);
         window.history.replaceState(null, '', window.location.pathname);
         refreshSocialData();
     }
+
+    const myLiveStatus = getStatus(myProfile);
+
     return (
-
-        <div className="hub-outer">
-            {/* Top Outer Pill */}
+        <div className={`hub-outer ${!activeRoom ? 'hub-with-wallpaper' : ''}`}>
+            {/* Top TUI Status Bar */}
             {!activeRoom && (
-
-                <div className="hub-topbar">
-                    <div className="top-pill top-pill-flush">
-                        ● loyana // <span className="main_hub">{activeRoom ? 'suite' : 'main_hub'}</span>
-                        <LoadingDots />
+                <header className="hub-topbar">
+                    <div className="hub-topbar-left">
+                        <button
+                            type="button"
+                            className={`icon-box-btn hub-mobile-btn ${mobileRailOpen ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setMobileRailOpen((prev) => !prev)}
+                            title="Toggle Sidebar Menu"
+                        >
+                            <MenuIcon size={16} />
+                        </button>
+                        <div className="top-pill top-pill-flush">
+                            ● loyana // <span className="main_hub">main_hub</span>
+                            <LoadingDots />
+                        </div>
+                        <span className="version-pill">{APP_VERSION}</span>
+                        {user.role === 'admin' && (
+                            <span className="server-telemetry hub-uptime-hide">
+                                srv:{healthStatus === 'online' ? `up(${uptime}s)` : healthStatus}
+                            </span>
+                        )}
                     </div>
-                    {user.role === 'admin' && (
-                        <span className="server-telemetry">
-                            server: {healthStatus === 'online' ? `online (${uptime}s)` : healthStatus}
-                        </span>
-                    )}
-                </div>
+
+                    <div className="palette-switcher">
+                        <span className="server-telemetry hub-uptime-hide">PALETTE:</span>
+                        <button
+                            type="button"
+                            className={`palette-btn ${palette === 'y2k' ? 'palette-btn-active' : ''}`}
+                            onClick={() => setPalette('y2k')}
+                        >
+                            Y2K
+                        </button>
+                        <button
+                            type="button"
+                            className={`palette-btn ${palette === 'dark' ? 'palette-btn-active' : ''}`}
+                            onClick={() => setPalette('dark')}
+                        >
+                            NIGHT
+                        </button>
+                        <button
+                            type="button"
+                            className={`palette-btn ${palette === 'sakura' ? 'palette-btn-active' : ''}`}
+                            onClick={() => setPalette('sakura')}
+                        >
+                            SAKURA
+                        </button>
+                    </div>
+                </header>
             )}
+
             {activeRoom ? (
                 <RoomSuite
                     room={activeRoom}
@@ -216,115 +465,189 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                 />
             ) : (
                 <div className="hub-layout">
-                    {/* Narrow Left Rail */}
-                    <div className="left-rail">
-                        <div className="rail-section">
+                    {mobileRailOpen && (
+                        <div
+                            className="hub-rail-backdrop"
+                            onClick={() => setMobileRailOpen(false)}
+                        />
+                    )}
+                    {/* Collapsible Left Sidebar (Slide-out drawer on mobile) */}
+                    <aside
+                        className={`left-rail ${sidebarExpanded ? 'rail-expanded' : 'rail-collapsed'} ${mobileRailOpen ? 'rail-mobile-open' : ''}`}
+                    >
+                        <div className="rail-top">
                             <button
                                 type="button"
-                                className={`icon-box-btn ${showFriends ? 'icon-box-btn-active' : ''}`}
-                                onClick={() => setShowFriends((prev) => !prev)}
-                                title="Toggle Friends List"
+                                className="rail-toggle-btn"
+                                onClick={() => setSidebarExpanded((prev) => !prev)}
+                                title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
                             >
-                                <UsersIcon />
+                                <UsersIcon size={16} />
+                                {(sidebarExpanded || mobileRailOpen) && <span>friends</span>}
                             </button>
-                            {showFriends && (
-                                <div className="friend-list-box">
-                                    {friends.length === 0 ? (
-                                        <span className="friends-empty">. . .</span>
-                                    ) : (
-                                        friends.map((friend) => (
-                                            <button
+
+                            <div className="friend-list-box">
+                                {friends.length === 0 ? (
+                                    <span className="friends-empty">
+                                        {sidebarExpanded || mobileRailOpen ? 'no friends yet' : '...'}
+                                    </span>
+                                ) : (
+                                    friends.map((friend) => {
+                                        const fStatus = getStatus(friend);
+                                        return (
+                                            <TiltCard
                                                 key={friend.id}
+                                                as="button"
                                                 type="button"
-                                                className="avatar-circle"
+                                                maxDeg={6}
+                                                className="friend-row-btn"
                                                 onClick={() => {
                                                     setCanEditModal(false);
                                                     setSelectedProfile(friend);
+                                                    setMobileRailOpen(false);
                                                 }}
-                                                title={`@${friend.username}`}
+                                                title={`@${friend.username} (${fStatus})`}
                                             >
-                                                <span className={`status-dot dot-${getStatus(friend)}`} />
-                                                {friend.avatarUrl ? (
-                                                    <img src={friend.avatarUrl} alt="" draggable="false" className="avatar-img" />
-                                                ) : (
-                                                    friend.username.slice(0, 2).toUpperCase()
+                                                <div className="avatar-circle friend-avatar">
+                                                    {friend.avatarUrl ? (
+                                                        <img
+                                                            src={friend.avatarUrl}
+                                                            alt=""
+                                                            draggable="false"
+                                                            className="avatar-img"
+                                                        />
+                                                    ) : (
+                                                        friend.username.slice(0, 2).toUpperCase()
+                                                    )}
+                                                    <span className={`status-dot dot-${fStatus}`} />
+                                                </div>
+                                                {(sidebarExpanded || mobileRailOpen) && (
+                                                    <div className="friend-row-meta">
+                                                        <span className="friend-row-name">@{friend.username}</span>
+                                                        <span className="server-telemetry">{fStatus}</span>
+                                                    </div>
                                                 )}
-                                            </button>
-                                        ))
+                                            </TiltCard>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Bottom Action Icons + Status-Ringed PFP + Admin Toggle */}
+                        <div className="rail-bottom">
+                            <div className="rail-action-row">
+                                <button
+                                    type="button"
+                                    className="icon-box-btn"
+                                    onClick={() => {
+                                        setCanEditModal(true);
+                                        setSelectedProfile(myProfile);
+                                        setMobileRailOpen(false);
+                                    }}
+                                    title="Settings & Edit Profile"
+                                >
+                                    <SettingsIcon size={16} />
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`icon-box-btn ${showTicketModal ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => {
+                                        setShowTicketModal(true);
+                                        setMobileRailOpen(false);
+                                    }}
+                                    title="Report a Bug / Ticket"
+                                >
+                                    <AlertTriangleIcon size={16} />
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`icon-box-btn ${showNotifications ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => {
+                                        refreshSocialData();
+                                        setShowNotifications(true);
+                                        setMobileRailOpen(false);
+                                    }}
+                                    title="Notifications"
+                                >
+                                    <BellIcon size={16} />
+                                    {totalNotifications > 0 && (
+                                        <span className="notif-badge">{totalNotifications}</span>
                                     )}
-                                </div>
-                            )}
-                        </div>
-                        {/* Bottom of Left Rail */}
-                        <div className="rail-section">
-                            <button
-                                type="button"
-                                className={`icon-box-btn ${showNotifications ? 'icon-box-btn-active' : ''}`}
-                                onClick={() => {
-                                    refreshSocialData();
-                                    setShowNotifications(true);
-                                }}
-                                title="Notifications"
-                            >
-                                <BellIcon />
-                                {totalNotifications > 0 && (
-                                    <span className="notif-badge">{totalNotifications}</span>
-                                )}
-                            </button>
-                            <button
-                                type="button"
-                                className="icon-box-btn"
-                                onClick={() => {
-                                    setCanEditModal(true);
-                                    setSelectedProfile(myProfile);
-                                }}
-                                title="Settings & Profile"
-                            >
-                                <SettingsIcon />
-                            </button>
-                            <button
-                                type="button"
-                                className="avatar-circle"
-                                onClick={() => {
-                                    setCanEditModal(false);
-                                    setSelectedProfile(myProfile);
-                                }}
-                                title="Click to open your profile"
-                            >
-                                {myProfile.avatarUrl ? (
-                                    <img src={myProfile.avatarUrl} alt="" draggable="false" className="avatar-img" />
+                                </button>
+                            </div>
+
+                            <div className="rail-identity">
+                                <button
+                                    type="button"
+                                    className={`avatar-circle rail-self-pfp ring ring-${myLiveStatus}`}
+                                    onClick={() => {
+                                        setCanEditModal(false);
+                                        setSelectedProfile(myProfile);
+                                        setMobileRailOpen(false);
+                                    }}
+                                    title={`@${user.username} (${myLiveStatus})`}
+                                >
+                                    {myProfile.avatarUrl ? (
+                                        <img
+                                            src={myProfile.avatarUrl}
+                                            alt=""
+                                            draggable="false"
+                                            className="avatar-img"
+                                        />
+                                    ) : (
+                                        userInitials
+                                    )}
+                                    <span className={`status-dot dot-${myLiveStatus}`} />
+                                </button>
+
+                                {user.role === 'admin' ? (
+                                    <button
+                                        type="button"
+                                        className={`role-pill clickable rail-role-btn ${showAdminConsole ? 'icon-box-btn-active' : ''}`}
+                                        onClick={() => setShowAdminConsole((prev) => !prev)}
+                                        title="Toggle Admin Console"
+                                    >
+                                        admin
+                                    </button>
                                 ) : (
-                                    userInitials
+                                    <span className="role-pill">{user.role}</span>
                                 )}
-                                <span className={`status-dot dot-${getStatus(myProfile)}`} />
-                            </button>
-                            <span className="role-pill">{user.role}</span>
+                            </div>
                         </div>
-                    </div>
-                    {/* Right Main Area */}
+                    </aside>
+
+                    {/* Right Main Tiling Column */}
                     <div className="hub-main-col">
                         <div className="rooms-window">
                             <div className="window-header">
-                                <span className="hub-badge">● rooms</span>
+                                <span className="hub-badge">Rooms</span>
                                 <form className="add-friend-form" onSubmit={handleAddFriend}>
                                     <input
                                         type="text"
                                         className="retro-input friend-search-input"
-                                        placeholder="add friend by username..."
+                                        placeholder="search to add friends..."
                                         value={friendSearch}
                                         onChange={(e) => setFriendSearch(e.target.value)}
                                     />
-                                    <button type="submit" className="icon-box-btn" title="Send Friend Request">
-                                        <UserPlusIcon />
+                                    <button
+                                        type="submit"
+                                        className="icon-box-btn"
+                                        title="Send Friend Request"
+                                    >
+                                        <UserPlusIcon size={16} />
                                     </button>
                                 </form>
                             </div>
-                            {/* Dynamic Room Cards Grid */}
+
+                            {/* Room Cards Grid */}
                             <div className="rooms-body">
                                 {rooms.length === 0 ? (
                                     <div className="rooms-empty-state">
-                                        <strong>No rooms created yet
-                                            <span className="wave-dot">.</span>
+                                        <strong>
+                                            no rooms initialized
                                             <span className="wave-dot">.</span>
                                             <span className="wave-dot">.</span>
                                             <span className="wave-dot">.</span>
@@ -336,89 +659,91 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                             const activeCount = activeCounts[room.id] || 0;
                                             const isRoomActive = activeCount > 0;
                                             return (
-                                                <div
+                                                <TiltCard
                                                     key={room.id}
                                                     className="room-card clickable"
+                                                    maxDeg={7}
                                                     onClick={() => enterRoom(room)}
                                                 >
                                                     <div className="room-banner">
                                                         {room.bannerUrl && (
-                                                            <img src={room.bannerUrl} alt="" className="modal-banner-img" />
+                                                            <img
+                                                                src={room.bannerUrl}
+                                                                alt=""
+                                                                className="modal-banner-img"
+                                                            />
                                                         )}
-                                                        <span />
-                                                        <span className={`role-pill-room ${isRoomActive ? 'role-pill-online' : 'role-pill-muted'}`}>
-                                                            {isRoomActive ? '● active' : 'offline'}
+                                                        <span
+                                                            className={`role-pill-room ${isRoomActive ? 'role-pill-online' : 'role-pill-muted'}`}
+                                                        >
+                                                            {isRoomActive ? 'active' : 'offline'}
                                                         </span>
                                                     </div>
+
                                                     <div className="room-card-body">
-                                                        <div className="room-icon-overlap">
+                                                        <div className="room-card-pfp">
                                                             {room.avatarUrl ? (
-                                                                <img src={room.avatarUrl} alt="" className="avatar-img" />
+                                                                <img
+                                                                    src={room.avatarUrl}
+                                                                    alt=""
+                                                                    className="avatar-img"
+                                                                />
                                                             ) : (
                                                                 room.name.slice(0, 2).toUpperCase()
                                                             )}
                                                         </div>
-                                                        <div className="room-meta">
-                                                            <div className="room-title">{room.name}</div>
-                                                            <div className="text-muted">{activeCount}/2 active</div>
+                                                        <div className="room-card-slots">
+                                                            <div className="room-slot-box room-title">
+                                                                {room.name}
+                                                            </div>
+                                                            <div className="room-slot-box text-muted">
+                                                                {activeCount}/2 active
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
+                                                </TiltCard>
                                             );
                                         })}
                                     </div>
                                 )}
                             </div>
-                            {/* Bottom Right: Create Room Button (Limited to 2 rooms) */}
+
                             <div className="rooms-footer">
-                                <span className="text-muted">limit: {rooms.length}/2 rooms</span>
+                                <span className="server-telemetry">slots: {rooms.length}/2 rooms</span>
                                 <button
                                     type="button"
                                     disabled={rooms.length >= 2}
                                     className="switch-mode-btn create-room-btn"
                                     onClick={() => setShowCreateRoom(true)}
                                 >
-                                    {rooms.length >= 2 ? 'Max 2 Rooms' : 'Create Room +'}
+                                    {rooms.length >= 2 ? 'max 2 rooms' : 'Create room +'}
                                 </button>
                             </div>
                         </div>
-                        {/* Bottom Security Audit Log Bar (Admin Only!) */}
-                        {user.role === 'admin' && (
-                            <div className="audit-bar">
-                                <div className="audit-header">
-                                    <span className="hub-badge">[security_audit_log]</span>
-                                    <span className="text-muted">admin only</span>
-                                </div>
-                                <div className="audit-list">
-                                    {attempts.length === 0 ? (
-                                        <span>No login attempts recorded yet.</span>
-                                    ) : (
-                                        attempts.map((a) => (
-                                            <span key={a.id}>
-                                                <b className={a.success ? 'audit-ok' : 'audit-fail'}>
-                                                    {a.success ? '[OK]' : '[FAIL]'}
-                                                </b>{' '}
-                                                {a.email_attempted} ({a.ip}) ({a.id})
-                                            </span>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
+
+                        {/* Docked Admin System (Security Logs | Admin Console | Report Logs) */}
+                        {user.role === 'admin' && showAdminConsole && (
+                            <AdminConsole
+                                currentUser={user}
+                                attempts={attempts}
+                                {...adminHandlers}
+                            />
                         )}
                     </div>
                 </div>
             )}
-            {/* Notification Center Popup (Friend Requests + Room Invites) */}
+
+            {/* Notification Center Modal */}
             {showNotifications && (
                 <div className="modal-backdrop" onClick={() => setShowNotifications(false)}>
                     <div className="notif-popover" onClick={(e) => e.stopPropagation()}>
                         <div className="notif-header">
-                            <span className="hub-badge">[notifications]</span>
+                            <span className="hub-badge">// notifications</span>
                             <span className="server-telemetry">{totalNotifications} pending</span>
                         </div>
                         <div className="notif-list">
                             {totalNotifications === 0 ? (
-                                <p className="notif-empty">No new notifications.</p>
+                                <p className="notif-empty">no new notifications.</p>
                             ) : (
                                 <>
                                     {requests.map((reqItem) => (
@@ -433,14 +758,18 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                 </div>
                                                 <div>
                                                     <div className="room-title">{reqItem.displayName}</div>
-                                                    <div className="server-telemetry">friend req from @{reqItem.username}</div>
+                                                    <div className="server-telemetry">
+                                                        friend req from @{reqItem.username}
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div className="notif-actions">
                                                 <button
                                                     type="button"
                                                     className="enter-btn notif-action-btn"
-                                                    onClick={() => handleAcceptFriend(reqItem.requestId, reqItem.username)}
+                                                    onClick={() =>
+                                                        handleAcceptFriend(reqItem.requestId, reqItem.username)
+                                                    }
                                                 >
                                                     accept
                                                 </button>
@@ -466,14 +795,18 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                 </div>
                                                 <div>
                                                     <div className="room-title">{inv.roomName}</div>
-                                                    <div className="server-telemetry">room invite from @{inv.inviterUsername}</div>
+                                                    <div className="server-telemetry">
+                                                        room invite from @{inv.inviterUsername}
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div className="notif-actions">
                                                 <button
                                                     type="button"
                                                     className="enter-btn notif-action-btn"
-                                                    onClick={() => handleAcceptRoomInvite(inv.inviteId, inv.roomName)}
+                                                    onClick={() =>
+                                                        handleAcceptRoomInvite(inv.inviteId, inv.roomName)
+                                                    }
                                                 >
                                                     accept
                                                 </button>
@@ -493,7 +826,15 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     </div>
                 </div>
             )}
-            {/* Create Room Modal*/}
+
+            {/* Bug Report Ticket Modal */}
+            <TicketModal
+                isOpen={showTicketModal}
+                onClose={() => setShowTicketModal(false)}
+                onSubmitTicket={handleSubmitTicket}
+            />
+
+            {/* Create Room Modal */}
             <CreateRoomModal
                 key={showCreateRoom ? 'create-open' : 'create-closed'}
                 user={user}
@@ -504,13 +845,15 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     showToast(`Created room "${newRoom.name}"!`, 'success');
                 }}
             />
-            {/* Toast Message */}
+
+            {/* Toast Banner */}
             {toast && (
                 <div className={`toast-banner ${toast.type === 'error' ? 'toast-error' : 'toast-success'}`}>
                     {toast.type === 'error' ? '[!] ' : '[OK] '}
                     {toast.message}
                 </div>
             )}
+
             {/* Profile Popover Modal */}
             <ProfileModal
                 key={selectedProfile ? `${selectedProfile.id}-${canEditModal}` : 'closed'}

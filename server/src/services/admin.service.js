@@ -137,6 +137,29 @@ export async function revokeInviteCode(inviteId) {
     await db('invite_codes').where({ id: inviteId }).update({ is_revoked: true });
     return { revoked: true, id: inviteId };
 }
+
+export async function deleteInviteCode(inviteId) {
+    const invite = await db('invite_codes').where({ id: inviteId }).first();
+    if (!invite) {
+        const err = new Error('Invite code not found');
+        err.status = 404;
+        throw err;
+    }
+    const exhausted = invite.max_uses !== null && invite.use_count >= invite.max_uses;
+    if (!invite.is_revoked && !exhausted) {
+        const err = new Error('Revoke active invite before deleting');
+        err.status = 400;
+        throw err;
+    }
+    await db('invite_codes').where({ id: inviteId }).del();
+    return {
+        deleted: true,
+        id: inviteId
+    }
+
+}
+
+
 export async function listAllUsers() {
     const rows = await db('users')
         .leftJoin('profiles', 'users.id', 'profiles.user_id')

@@ -32,6 +32,16 @@ export async function revokeInvite(req, res) {
         return res.status(err.status || 500).json({ error: err.message });
     }
 }
+
+export async function deleteInvites(req, res) {
+    try {
+        const result = await adminService.deleteInviteCode(Number(req.params.id));
+        return res.status(200).json(result)
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
 export async function listUsers(req, res) {
     try {
         const users = await adminService.listAllUsers();

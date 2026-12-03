@@ -674,7 +674,7 @@ export default function RoomSuite({
             {/* RIGHT COLUMN */}
             <aside className={`suite-right-col ${mobileDrawer === 'right' ? 'drawer-open' : ''}`}>
                 <div className="suite-chat-header">
-                    <span className="hub-badge">messages</span>
+                    <span className="hub-badge">Messages</span>
                     <button
                         type="button"
                         className="icon-box-btn suite-mobile-btn suite-close-btn"

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { updateProfile } from '../api/profile.js';
+import TiltCard from './TiltCard.jsx';
 async function cropImageFile(file, zoom, posX, posY, outW, outH) {
     if (file.type === 'image/gif') return file;
     return new Promise((resolve) => {
@@ -105,7 +106,13 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
     }
     return (
         <div className="modal-backdrop" onClick={onClose}>
-            <div className="profile-popover" onClick={(e) => e.stopPropagation()}>
+            <TiltCard
+                wrapperClassName="tilt-modal-wrap"
+                className="profile-popover"
+                maxDeg={5.5}
+                disabled={canEdit || isEditing}
+                onClick={(e) => e.stopPropagation()}
+            >
                 <div className="modal-banner">
                     {activeBannerUrl && (
                         <img
@@ -251,7 +258,7 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                         </div>
                     </div>
                 </div>
-            </div>
+            </TiltCard>
         </div>
     );
 }

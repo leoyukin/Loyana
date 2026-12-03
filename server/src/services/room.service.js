@@ -38,6 +38,7 @@ async function purgeExpiredGhostMessages() {
 
 export async function verifyRoomMember(userId, roomId) {
     const member = await db('room_members')
+        .join('rooms', 'room_members.room_id', 'rooms.id')
         .where({ room_id: roomId, user_id: userId, status: 'accepted' })
         .whereNull('rooms.deleted_at')
         .select('room_members.*')
