@@ -87,6 +87,7 @@ export async function listUserRooms(userId) {
             ownerId: room.owner_id,
             avatarUrl: room.avatar_url,
             bannerUrl: room.banner_url,
+            bgUrl: room.bg_url,
             createdAt: room.created_at,
             members,
         };
@@ -140,6 +141,41 @@ export async function deleteRoom(userId, roomId) {
         .update({ deleted_at: new Date().toISOString() });
     return { deleted: true };
 }
+
+export async function updateRoomBackground(userId, roomId, bgUrl) {
+    try {
+        await verifyRoomMember(userId, roomId);
+    } catch (err) {
+        await deleteOldUpload(bgUrl)
+        err.status = 403;
+        throw err;
+    }
+    const room = await db('rooms').where({ id: roomId }).first();
+    if (room.bg_url) {
+        await deleteOldUpload(room.bg_url);
+    }
+    await db('rooms').where({ id: roomId }).update({ bg_url: bgUrl });
+    return {
+        roomId,
+        bgUrl
+    }
+
+
+}
+export async function clearRoomBackground(userId, roomId) {
+    await verifyRoomMember(userId, roomId);
+    const room = await db('rooms').where({ id: roomId }).first();
+    if (room.bg_url) {
+        await deleteOldUpload(room.bg_url);
+    }
+    await db('rooms').where({ id: roomId }).update({ bg_url: null });
+    return {
+        roomId,
+        bgUrl: null
+    }
+
+}
+
 export async function inviteFriendToRoom(ownerId, roomId, rawUsername) {
     const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
     if (!room) {
@@ -244,16 +280,22 @@ export async function getRoomMessages(userId, roomId) {
             'messages.sticker_url as stickerUrl',
             'messages.created_at as createdAt',
             'messages.deleted_at as deletedAt',
+            'messages.image_url as imageUrl',
             'users.username',
             'profiles.display_name as displayName',
             'profiles.avatar_url as avatarUrl'
         );
 }
-export async function createRoomMessage(userId, roomId, { content, stickerUrl }) {
+export async function createRoomMessage(userId, roomId, { content, stickerUrl, imageUrl }) {
     await purgeExpiredGhostMessages();
-    await verifyRoomMember(userId, roomId);
+    try {
+        await verifyRoomMember(userId, roomId);
+    } catch (err) {
+        await deleteOldUpload(imageUrl);
+        throw err;
+    }
     const cleanContent = typeof content === 'string' ? content.trim() : '';
-    if (!cleanContent && !stickerUrl) {
+    if (!cleanContent && !stickerUrl && !imageUrl) {
         const err = new Error('Message cannot be empty');
         err.status = 400;
         throw err;
@@ -263,6 +305,7 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl })
         sender_id: userId,
         content: cleanContent || null,
         sticker_url: stickerUrl || null,
+        image_url: imageUrl || null
     });
     return db('messages')
         .join('users', 'messages.sender_id', 'users.id')
@@ -276,6 +319,7 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl })
             'messages.sticker_url as stickerUrl',
             'messages.created_at as createdAt',
             'messages.deleted_at as deletedAt',
+            'messages.image_url as imageUrl',
             'users.username',
             'profiles.display_name as displayName',
             'profiles.avatar_url as avatarUrl'
@@ -298,16 +342,19 @@ export async function softDeleteMessage(userId, messageId) {
 
     const deletedAt = new Date().toISOString();
     const oldStickerUrl = msg.sticker_url;
+    const oldImageUrl = msg.image_url;
 
     await db('messages')
         .where({ id: messageId })
         .update({
             content: null,
             sticker_url: null,
+            image_url: null,
             deleted_at: deletedAt,
         });
 
     await deleteUploadIfUnused(oldStickerUrl);
+    await deleteOldUpload(oldImageUrl);
 
     return {
         id: msg.id,
@@ -324,8 +371,13 @@ export async function purgeExpiredDeletedRooms() {
         .andWhere('deleted_at', '<=', oneHourAgo);
 
     for (const room of expired) {
+        const query = await db('messages').where({ room_id: room.id }).whereNotNull('image_url').select('image_url');
+        for (const m of query) {
+            await deleteOldUpload(m.image_url);
+        }
         await deleteOldUpload(room.avatar_url);
         await deleteOldUpload(room.banner_url);
+        await deleteOldUpload(room.bg_url)
     }
     if (expired.length > 0) {
         await db('rooms').whereIn('id', expired.map((r) => r.id)).del();

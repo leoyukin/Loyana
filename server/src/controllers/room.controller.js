@@ -1,4 +1,5 @@
 import * as roomService from '../services/room.service.js';
+import { emitToRoom } from '../socket/index.js';
 
 export async function listRooms(req, res) {
     try {
@@ -133,6 +134,45 @@ export async function removeSticker(req, res) {
     try {
         const result = await roomService.deleteSticker(req.user.id, Number(req.params.id));
         return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function updateBackground(req, res) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'Please select a background image' });
+        }
+        const result = await roomService.updateRoomBackground(req.user.id, Number(req.params.id), `/uploads/${req.file.filename}`);
+        emitToRoom(result.roomId, 'room:bg_updated', result);
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function resetBackground(req, res) {
+    try {
+        const result = await roomService.clearRoomBackground(req.user.id, Number(req.params.id));
+        emitToRoom(result.roomId, 'room:bg_updated', result);
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function sendImageMessages(req, res) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'Please select an image to send' });
+        }
+        const message = await roomService.createRoomMessage(req.user.id, Number(req.params.id), { content: req.body?.content, imageUrl: `/uploads/${req.file.filename}` });
+        emitToRoom(message.roomId, 'chat:message', message);
+        return res.status(201).json({ message });
     } catch (err) {
         return res.status(err.status || 500).json({ error: err.message });
     }

@@ -8,6 +8,14 @@ export const loginRateLimiter = rateLimit({
     legacyHeaders: false,
 });
 
+export const roomBgLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 3,
+    message: { error: 'Room background is on cooldown (max 3 changes per 15 minutes)' },
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
 export const profileUpdateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,

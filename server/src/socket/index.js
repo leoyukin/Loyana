@@ -357,3 +357,9 @@ export function resetRoomFromNeko(roomId) {
         });
     }
 }
+
+export function emitToRoom(roomId, event, payload) {
+    if (ioInstance) {
+        ioInstance.to(`room:${Number(roomId)}`).emit(event, payload);
+    }
+}

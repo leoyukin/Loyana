@@ -232,13 +232,18 @@ export async function restoreDeletedRoom(roomId) {
 }
 export async function purgeDeletedRoomNow(roomId) {
     const room = await db('rooms').where({ id: roomId }).whereNotNull('deleted_at').first();
+    const query = await db('messages').where({ room_id: roomId }).whereNotNull('image_url').select('image_url');
     if (!room) {
         const err = new Error('Deleted room not found');
         err.status = 404;
         throw err;
     }
+    for (const m of query) {
+        await deleteUploadFile(m.image_url);
+    }
     await deleteUploadFile(room.avatar_url);
     await deleteUploadFile(room.banner_url);
+    await deleteUploadFile(room.bg_url);
     await db('rooms').where({ id: roomId }).del();
     return { purged: true, id: roomId };
 }

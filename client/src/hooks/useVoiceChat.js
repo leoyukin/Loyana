@@ -46,6 +46,7 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
     const [deafened, setDeafened] = useState(false);
     const [connection, setConnection] = useState('idle');
     const [speaking, setSpeaking] = useState({ local: false, remote: false });
+    const [pingMs, setPingMs] = useState(null);
     const audioRef = useRef(null);
     const pcRef = useRef(null);
     const senderRef = useRef(null);
@@ -218,6 +219,25 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
             if (stopLocalWatchRef.current) stopLocalWatchRef.current();
         };
     }, []);
+    useEffect(() => {
+        if (connection !== 'connected') return undefined;
+        const timer = setInterval(async () => {
+            const pc = pcRef.current;
+            if (!pc) return;
+            try {
+                const stats = await pc.getStats();
+                stats.forEach((report) => {
+                    if (report.type === 'candidate-pair' && report.state === 'succeeded' && typeof report.currentRoundTripTime === 'number') {
+                        setPingMs(Math.round(report.currentRoundTripTime * 1000));
+                    }
+                })
+            } catch {
+                //
+            }
+        }, 2000)
+        return () => clearInterval(timer)
+    }, [connection]);
+
     const toggleMic = useCallback(async () => {
         if (micOn) {
 
@@ -245,5 +265,5 @@ export default function useVoiceChat({ socket, roomId, showToast }) {
         }
     }, [micOn, showToast, roomId, socket]);
     const toggleDeafen = useCallback(() => setDeafened((d) => !d), []);
-    return { micOn, deafened, toggleMic, toggleDeafen, connection, speaking };
+    return { micOn, deafened, toggleMic, toggleDeafen, connection, speaking, pingMs: connection === 'connected' ? pingMs : null };
 }

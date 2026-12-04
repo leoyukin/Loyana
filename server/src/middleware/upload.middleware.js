@@ -60,6 +60,26 @@ export function uploadProfileMedia(req, res, next) {
     });
 }
 
+export function uploadRoomBgMedia(req, res, next) {
+    const handler = upload.single('background');
+    handler(req, res, (err) => {
+        if (err) {
+            return res.status(err.status || 400).json({ error: err.message });
+        }
+        next();
+    });
+}
+
+export function uploadChatImageMedia(req, res, next) {
+    const handler = upload.single('image');
+    handler(req, res, (err) => {
+        if (err) {
+            return res.status(err.status || 400).json({ error: err.message });
+        }
+        next();
+    });
+}
+
 export function uploadStickerMedia(req, res, next) {
     const handler = upload.single('sticker');
     handler(req, res, (err) => {

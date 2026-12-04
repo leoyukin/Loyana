@@ -1,7 +1,8 @@
 import { Router } from "express";
 import * as roomController from '../controllers/room.controller.js';
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { uploadProfileMedia, uploadStickerMedia } from "../middleware/upload.middleware.js";
+import { uploadChatImageMedia, uploadProfileMedia, uploadRoomBgMedia, uploadStickerMedia, } from "../middleware/upload.middleware.js";
+import { roomBgLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = Router();
 
@@ -15,10 +16,13 @@ router.post('/:id/invite', roomController.inviteToRoom);
 router.get('/invites', roomController.listRoomInvites);
 router.post('/invites/:id/accept', roomController.acceptRoomInvite);
 router.post('/invites/:id/reject', roomController.rejectRoomInvites);
+router.patch('/:id/background', roomBgLimiter, uploadRoomBgMedia, roomController.updateBackground);
+router.delete('/:id/background', roomController.resetBackground);
 
 // Messages
 router.get('/:id/messages', roomController.listMessages);
 router.post('/:id/messages', roomController.sendMessage);
+router.post('/:id/images', uploadChatImageMedia, roomController.sendImageMessages);
 
 // Stickers
 router.get('/stickers', roomController.listStickers);
