@@ -1,0 +1,27 @@
+logLevel: warn
+
+api: yes
+apiAddress: :9997
+
+rtsp: no
+hls: no
+
+rtmp: yes
+rtmpAddress: :1935
+
+srt: yes
+srtAddress: :8890
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :52100
+webrtcLocalTCPAddress: :52100
+webrtcIPsFromInterfaces: yes
+
+authMethod: http
+authHTTPAddress: http://host.docker.internal:3001/api/mediamtx/auth
+authHTTPExclude:
+  - action: api
+
+paths:
+  all_others: {}

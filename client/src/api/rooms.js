@@ -125,3 +125,10 @@ export async function uploadChatImage(roomId, file, content = '') {
     return handleResponse(res);
 
 }
+
+export async function resetRoomStreamKey(roomId) {
+    const res = await fetch(`/api/rooms/${roomId}/stream-key/reset`, {
+        method: 'POST',
+    })
+    return handleResponse(res);
+}

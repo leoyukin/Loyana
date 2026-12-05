@@ -5,9 +5,9 @@ services:
     mem_limit: 2g
     ports:
       - "8080:8080"
-      - "52000-52100:52000-52100/udp"
+      - "52000-52099:52000-52099/udp"
     environment:
-      NEKO_WEBRTC_EPR: 52000-52100
+      NEKO_WEBRTC_EPR: 52000-52099
       NEKO_WEBRTC_NAT1TO1: "${NEKO_NAT1TO1:-127.0.0.1}"
       NEKO_MEMBER_PROVIDER: multiuser
       NEKO_MEMBER_MULTIUSER_USER_PASSWORD: ${NEKO_USER_PASSWORD}

@@ -1,9 +1,13 @@
 import fs from 'fs/promises';
 import path from 'path';
 import db from '../db/index.js';
+import crypto from 'node:crypto';
 import { getStatus } from './presence.service.js';
 const uploadDir = path.resolve('uploads');
 
+function generateStreamKey() {
+    return crypto.randomBytes(16).toString('hex');
+}
 
 async function deleteOldUpload(fileUrl) {
     if (!fileUrl) return;
@@ -81,6 +85,7 @@ export async function listUserRooms(userId) {
         const members = allMembers
             .filter((m) => m.roomId === room.id)
             .map((m) => ({ ...m, status: getStatus(m.id) }));
+        const myMember = memberRows.find((m) => m.room_id === room.id);
         return {
             id: room.id,
             name: room.name,
@@ -88,6 +93,7 @@ export async function listUserRooms(userId) {
             avatarUrl: room.avatar_url,
             bannerUrl: room.banner_url,
             bgUrl: room.bg_url,
+            streamKey: myMember?.stream_key || null,
             createdAt: room.created_at,
             members,
         };
@@ -119,6 +125,7 @@ export async function createRoom(ownerId, { name, avatarUrl, bannerUrl }) {
     await db('room_members').insert({
         room_id: roomId,
         user_id: ownerId,
+        stream_key: generateStreamKey(),
         status: 'accepted',
     });
     const rooms = await listUserRooms(ownerId);
@@ -258,7 +265,7 @@ export async function respondToRoomInvite(userId, inviteId, action) {
         }
         await db('room_members')
             .where({ id: inviteId })
-            .update({ status: 'accepted' });
+            .update({ status: 'accepted', stream_key: generateStreamKey() });
         return { status: 'accepted' };
     }
     await db('room_members').where({ id: inviteId }).del();
@@ -325,6 +332,29 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl, i
             'profiles.avatar_url as avatarUrl'
         )
         .first();
+}
+export async function resetRoomStreamKey(userId, roomId) {
+    await verifyRoomMember(userId, roomId);
+
+    const streamKey = generateStreamKey();
+    await db('room_members').where({ room_id: roomId, user_id: userId, status: 'accepted' }).update({ stream_key: streamKey });
+    return {
+        roomId,
+        streamKey
+    }
+
+}
+
+export async function verifyRoomStreamKey(roomId, candidateKey) {
+    if (!roomId || typeof candidateKey !== 'string' || !candidateKey) return null;
+    const match = await db('room_members')
+        .join('rooms', 'room_members.room_id', 'rooms.id')
+        .join('users', 'room_members.user_id', 'users.id')
+        .where({ 'room_members.room_id': roomId, 'room_members.stream_key': candidateKey, 'room_members.status': 'accepted' })
+        .whereNull('rooms.deleted_at')
+        .select('users.id as userId', 'users.username')
+        .first()
+    return match || null;
 }
 
 export async function softDeleteMessage(userId, messageId) {

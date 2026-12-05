@@ -9,12 +9,14 @@ import {
     uploadRoomBackground,
     resetRoomBackground,
     uploadChatImage,
+    resetRoomStreamKey,
 } from '../api/rooms.js';
+import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon } from './Icons.jsx';
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -91,15 +93,20 @@ export default function RoomSuite({
     const remoteStreamer = liveState.activeUsers.find((u) => u.id !== user.id && u.streaming);
     const amIStreaming = liveState.activeUsers.some((u) => u.id === user.id && u.streaming);
     const isHoldingNeko = liveState.mode === 'neko' && liveState.controllerId === user.id;
+    const amIObsStreamer = liveState.mode === 'obs' && liveState.obsStreamer?.userId === user.id;
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [showSelfPip, setShowSelfPip] = useState(true);
     const [hidePreview, setHidePreview] = useState(false);
     const [nekoPassword, setNekoPassword] = useState(null);
     const [roomBgUrl, setRoomBgUrl] = useState(room.bgUrl || null);
     const [lightboxImage, setLightboxImage] = useState(null);
+    const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
+    const [showRoomSettings, setShowRoomSettings] = useState(false);
+    const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
+    const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
+    const whipUrl = `${window.location.origin}/whip/room_${room.id}/whip`;
     const { micOn, deafened, toggleMic, toggleDeafen, connection, speaking, pingMs } = useVoiceChat({
         socket,
         roomId: room.id,
@@ -122,6 +129,7 @@ export default function RoomSuite({
         roomId: room.id,
         showToast,
     });
+    const { obsStream, obsStats } = useWhipStream({ roomId: room.id, active: liveState.mode === 'obs' })
     const [swapStreams, setSwapStreams] = useState(false);
     const [mediaVolume, setMediaVolume] = useState(0.8);
     const viewportRef = useRef(null);
@@ -238,8 +246,8 @@ export default function RoomSuite({
     }
 
     function handleToggleStream() {
-        if (liveState.mode === 'neko') {
-            showToast('Stop Neko before starting a screen stream', 'error');
+        if (liveState.mode === 'neko' || liveState.mode === 'obs') {
+            showToast('Stop Neko or active broadcast before starting screen share', 'error');
             return;
         }
         toggleScreenShare();
@@ -319,6 +327,17 @@ export default function RoomSuite({
 
     }
 
+    async function handleResetStreamKey() {
+        try {
+            const data = await resetRoomStreamKey(room.id);
+            setMyStreamKey(data.streamKey);
+            showToast('Stream key rotated', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+
+    }
+
     async function handleChatImageUploads(e) {
         const file = e.target.files?.[0];
         const caption = chatText.trim()
@@ -365,7 +384,7 @@ export default function RoomSuite({
                     </button>
                 </div>
                 <div className="suite-left-body">
-                    {/* Room Controls & Shared Wallpaper */}
+                    {/* Room Invite & Settings Modal Trigger */}
                     <div className="suite-box">
                         {isOwner && (
                             <>
@@ -381,33 +400,17 @@ export default function RoomSuite({
                                         +
                                     </button>
                                 </form>
-                                <button
-                                    type="button"
-                                    className="switch-mode-btn suite-delete-btn"
-                                    onClick={() => setShowDeleteConfirm(true)}
-                                >
-                                    delete room
-                                </button>
                                 <div className="suite-card-divider" />
                             </>
                         )}
-                        <div className="suite-bg-controls">
-                            <label className="switch-mode-btn suite-bg-btn clickable" title="Max 3 uploads per 15 mins">
-                                <ImageIcon size={14} />
-                                <span>{roomBgUrl ? 'change bg' : 'set room bg'}</span>
-                                <input type="file" accept="image/*" onChange={handleBgUpload} hidden />
-                            </label>
-                            {roomBgUrl && (
-                                <button
-                                    type="button"
-                                    className="switch-mode-btn suite-bg-reset-btn"
-                                    onClick={handleBgReset}
-                                    title="Restore default background"
-                                >
-                                    reset
-                                </button>
-                            )}
-                        </div>
+                        <button
+                            type="button"
+                            className="switch-mode-btn suite-settings-trigger"
+                            onClick={() => setShowRoomSettings(true)}
+                        >
+                            <SettingsIcon size={14} />
+                            <span>room settings</span>
+                        </button>
                     </div>
                     {/* Lounge Activity & Roster Showcase */}
                     <div className="suite-section">
@@ -441,6 +444,9 @@ export default function RoomSuite({
                                         </div>
                                         {liveState.mode === 'neko' && liveState.controllerId === u.id && (
                                             <span className="role-pill role-pill-online suite-ctrl-pill">CTRL</span>
+                                        )}
+                                        {liveState.mode === 'obs' && liveState.obsStreamer?.userId === u.id && (
+                                            <span className="role-pill role-pill-online suite-ctrl-pill">LIVE</span>
                                         )}
                                     </div>
                                 );
@@ -489,12 +495,25 @@ export default function RoomSuite({
                             </button>
                         </div>
                     )}
+                    {amIObsStreamer && (
+                        <div className="suite-box">
+                            <div className="suite-section-title">External stream live:</div>
+                            <div className="suite-stream-label-text">@{user.username} (WHIP)</div>
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => setHidePreview((prev) => !prev)}
+                            >
+                                {hidePreview ? 'show preview' : 'hide preview'}
+                            </button>
+                        </div>
+                    )}
 
-                    {(remoteStream || remoteStreamer) && (
+                    {(remoteStream || remoteStreamer || (liveState.mode === 'obs' && !amIObsStreamer)) && (
                         <div className="suite-box">
                             <div className="suite-section-title">Currently watching:</div>
-                            <div className="suite-stream-label-text" title={remoteStreamer?.streamLabel || remoteStreamer?.username}>
-                                {remoteStreamer?.streamLabel || remoteStreamer?.username || 'stream'}
+                            <div className="suite-stream-label-text" title={liveState.mode === 'obs' ? `${liveState.obsStreamer?.username || 'partner'} (live)` : (remoteStreamer?.streamLabel || remoteStreamer?.username)}>
+                                {liveState.mode === 'obs' ? `${liveState.obsStreamer?.username || 'partner'} (live)` : (remoteStreamer?.streamLabel || remoteStreamer?.username || 'stream')}
                             </div>
                             <label className="suite-vol-control">
                                 <span>vol {Math.round(mediaVolume * 100)}%</span>
@@ -511,7 +530,7 @@ export default function RoomSuite({
                     )}
                 </div>
                 <div className="suite-left-bottom">
-                    {/* Stream / Neko Launch Controls */}
+                    {/* Stream / Neko / Stream Key Launch Controls */}
                     <div className="suite-box suite-launch-card">
                         <button
                             type="button"
@@ -528,6 +547,13 @@ export default function RoomSuite({
                             title={canUseNeko ? 'Start or stop shared virtual browser' : 'Admin & Trusted only'}
                         >
                             {liveState.mode === 'neko' ? 'stop neko' : 'start neko'}
+                        </button>
+                        <button
+                            type="button"
+                            className={`switch-mode-btn suite-channel-btn ${showStreamKeyModal || amIObsStreamer ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setShowStreamKeyModal(true)}
+                        >
+                            {amIObsStreamer ? 'stream key (live)' : 'stream key'}
                         </button>
                     </div>
                     {/* Bottom Hardware + Live Latency Bar */}
@@ -591,11 +617,15 @@ export default function RoomSuite({
                             {room.name}
                         </span>
                         <span className="role-pill">
-                            {streamStats?.width
-                                ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
-                                : liveState.mode === 'neko'
-                                    ? '1080p 60 neko'
-                                    : '1080p'}
+                            {obsStats?.width
+                                ? `${obsStats.width >= 1800 ? '1080p' : obsStats.width >= 1200 ? '720p' : `${obsStats.height}p`} ${obsStats.fps}fps live`
+                                : streamStats?.width
+                                    ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
+                                    : liveState.mode === 'obs'
+                                        ? '1080p live'
+                                        : liveState.mode === 'neko'
+                                            ? '1080p 60 neko'
+                                            : '1080p'}
                         </span>
                     </div>
                     <div className="suite-stage-titles">
@@ -661,6 +691,36 @@ export default function RoomSuite({
                                 </div>
                             )
                         )}
+                        {liveState.mode === 'obs' && (
+                            <div className="suite-stream-stage">
+                                {amIObsStreamer && hidePreview ? (
+                                    <div className="suite-standby">
+                                        <div className="hub-badge">saving power</div>
+                                        <p className="server-telemetry">
+                                            preview hidden — external broadcast live
+                                        </p>
+                                    </div>
+                                ) : obsStream ? (
+                                    <StreamVideo
+                                        stream={obsStream}
+                                        muted={amIObsStreamer || deafened}
+                                        className="suite-stream-video"
+                                        volume={mediaVolume}
+                                    />
+                                ) : (
+                                    <div className="suite-standby">
+                                        <div className="hub-badge">
+                                            connecting stream <LoadingDots />
+                                        </div>
+                                        <p className="server-telemetry">
+                                            {liveState.obsStreamer?.username
+                                                ? `@${liveState.obsStreamer.username} · negotiating whep stream`
+                                                : 'negotiating whep stream'}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                         {liveState.mode === 'stream' && (
                             <div className="suite-stream-stage">
                                 {remoteStream && (!localStream || !swapStreams) ? (
@@ -697,35 +757,24 @@ export default function RoomSuite({
                                         </p>
                                     </div>
                                 )}
-                                {/* Bottom-Right */}
-                                {localStream && (
-
+                                {/* Bottom-Right PiP: Only appears when BOTH users are streaming */}
+                                {localStream && remoteStream && (swapStreams || !hidePreview) && (
                                     <div className="suite-pip-tray">
-                                        <button
-                                            type="button"
-                                            className="role-pill clickable suite-pip-eye"
-                                            onClick={() => setShowSelfPip((prev) => !prev)}
-                                            title="Toggle your stream preview"
+                                        <div
+                                            className="suite-pip-box clickable"
+                                            onClick={() => setSwapStreams((s) => !s)}
+                                            title="Click to swap main stage & PiP"
                                         >
-                                            {showSelfPip ? '👁 hide' : '👁 show'}
-                                        </button>
-                                        {showSelfPip && (
-                                            <div
-                                                className={`suite-pip-box ${remoteStream ? 'clickable' : ''}`}
-                                                onClick={() => remoteStream && setSwapStreams((s) => !s)}
-                                                title={remoteStream ? 'Click to swap main stage & PiP' : 'Your active stream'}
-                                            >
-                                                <StreamVideo
-                                                    stream={swapStreams && remoteStream ? remoteStream : localStream}
-                                                    muted={!(swapStreams && remoteStream) || deafened}
-                                                    className="suite-pip-video"
-                                                    volume={mediaVolume}
-                                                />
-                                                <span className="suite-pip-label">
-                                                    {swapStreams && remoteStream ? 'their stream' : 'your stream'}
-                                                </span>
-                                            </div>
-                                        )}
+                                            <StreamVideo
+                                                stream={swapStreams ? remoteStream : localStream}
+                                                muted={!swapStreams || deafened}
+                                                className="suite-pip-video"
+                                                volume={mediaVolume}
+                                            />
+                                            <span className="suite-pip-label">
+                                                {swapStreams ? 'their stream' : 'your stream'}
+                                            </span>
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -946,6 +995,140 @@ export default function RoomSuite({
                                 onClick={handleConfirmDeleteRoom}
                             >
                                 confirm delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {showRoomSettings && (
+                <div className="modal-backdrop" onClick={() => setShowRoomSettings(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[room_settings // {room.name}]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowRoomSettings(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">room wallpaper (max 3 uploads / 15m)</div>
+                            <div className="suite-bg-controls">
+                                <label className="switch-mode-btn suite-bg-btn clickable">
+                                    <ImageIcon size={14} />
+                                    <span>{roomBgUrl ? 'change wallpaper' : 'upload wallpaper'}</span>
+                                    <input type="file" accept="image/*" onChange={handleBgUpload} hidden />
+                                </label>
+                                {roomBgUrl && (
+                                    <button
+                                        type="button"
+                                        className="switch-mode-btn suite-bg-reset-btn"
+                                        onClick={handleBgReset}
+                                    >
+                                        reset default
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">audio & stage mix</div>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>stream volume ({Math.round(mediaVolume * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={mediaVolume}
+                                    onChange={(e) => setMediaVolume(Number(e.target.value))}
+                                />
+                            </label>
+                        </div>
+                        {isOwner && (
+                            <div className="suite-modal-section suite-danger-zone">
+                                <div className="suite-section-title">danger zone (owner)</div>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-delete-btn"
+                                    onClick={() => {
+                                        setShowRoomSettings(false);
+                                        setShowDeleteConfirm(true);
+                                    }}
+                                >
+                                    delete room
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+            {showStreamKeyModal && (
+                <div className="modal-backdrop" onClick={() => setShowStreamKeyModal(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[stream_key // whip & rtmp]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowStreamKeyModal(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <p className="server-telemetry">
+                            Compatible with any WHIP broadcaster (OBS 30+, Meld, GStreamer, Larix, FFmpeg) or RTMP (:1935).
+                        </p>
+                        <div className="suite-obs-field">
+                            <span className="suite-section-title">whip server url</span>
+                            <div className="suite-obs-row">
+                                <code className="suite-obs-code" title={whipUrl}>{whipUrl}</code>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(whipUrl);
+                                        showToast('Copied WHIP URL', 'success');
+                                    }}
+                                >
+                                    copy
+                                </button>
+                            </div>
+                        </div>
+                        <div className="suite-obs-field">
+                            <span className="suite-section-title">bearer stream key (private to you)</span>
+                            <div className="suite-obs-row">
+                                <code className="suite-obs-code">
+                                    {revealKey ? myStreamKey : '••••••••••••••••••••••••••••••••'}
+                                </code>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => setRevealKey((prev) => !prev)}
+                                >
+                                    {revealKey ? 'hide' : 'show'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(myStreamKey);
+                                        showToast('Copied stream key', 'success');
+                                    }}
+                                >
+                                    copy
+                                </button>
+                            </div>
+                        </div>
+                        <div className="suite-obs-footer">
+                            <span className="server-telemetry">Rotating invalidates your previous key</span>
+                            <button
+                                type="button"
+                                className="switch-mode-btn suite-obs-mini-btn suite-delete-btn"
+                                onClick={handleResetStreamKey}
+                            >
+                                reset key
                             </button>
                         </div>
                     </div>

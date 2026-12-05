@@ -8,4 +8,5 @@ Push-Location client
 npm install
 npm run build
 Pop-Location
+docker compose -f mediamtx/docker-compose.yml up -d
 nssm restart Loyana

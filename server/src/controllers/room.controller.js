@@ -178,3 +178,13 @@ export async function sendImageMessages(req, res) {
     }
 
 }
+
+export async function rotateStreamKey(req, res) {
+    try {
+        const result = await roomService.resetRoomStreamKey(req.user.id, Number(req.params.id));
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}

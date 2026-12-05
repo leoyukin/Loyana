@@ -18,6 +18,7 @@ router.post('/invites/:id/accept', roomController.acceptRoomInvite);
 router.post('/invites/:id/reject', roomController.rejectRoomInvites);
 router.patch('/:id/background', roomBgLimiter, uploadRoomBgMedia, roomController.updateBackground);
 router.delete('/:id/background', roomController.resetBackground);
+router.post('/:id/stream-key/reset', roomController.rotateStreamKey)
 
 // Messages
 router.get('/:id/messages', roomController.listMessages);
