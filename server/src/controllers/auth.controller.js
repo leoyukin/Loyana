@@ -78,3 +78,17 @@ export async function listLoginAttempts(req, res) {
     return res.status(200).json({ attempts });
 
 }
+
+export async function resetPassword(req, res) {
+    try {
+        const { email, code, newPassword } = req.body;
+        if (!email || !code || !newPassword) {
+            return res.status(400).json({ error: 'Email, reset code, and new password are required' });
+        }
+        const user = await authService.resetPasswordWithCode({ email, code, newPassword });
+        req.session.userId = user.id;
+        return res.status(200).json({ user });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+}

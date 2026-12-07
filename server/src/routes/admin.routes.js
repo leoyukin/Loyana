@@ -19,4 +19,5 @@ router.post('/neko/stop', adminController.forceStopNeko);
 router.get('/tickets', ticketController.listTickets);
 router.patch('/tickets/:id/status', ticketController.changeTicketStatus);
 router.delete('/tickets/:id', ticketController.removeTicket);
+router.post('/users/:id/reset-code', adminController.issuePasswordResetCode);
 export default router;

@@ -316,6 +316,16 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                 showToast(err.message, 'error');
             }
         },
+        onIssueResetCode: async (userId) => {
+            try {
+                const data = await adminInput.issueAdminResetCode(userId);
+                showToast(`Issued 15m reset code for @${data.username}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+                return null;
+            }
+        },
         onRestoreRoom: async (roomId) => {
             try {
                 const data = await adminInput.restoreAdminRoom(roomId);

@@ -102,3 +102,13 @@ export async function forceStopNeko(req, res) {
         return res.status(err.status || 500).json({ error: err.message });
     }
 }
+
+export async function issuePasswordResetCode(req, res) {
+    try {
+        const result = await adminService.createPasswordResetCode(req.user.id, Number(req.params.id));
+        return res.status(201).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+}
+

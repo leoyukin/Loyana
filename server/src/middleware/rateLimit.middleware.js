@@ -31,3 +31,11 @@ export const musicQueueLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
 });
+
+export const passwordResetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: { error: 'Too many password reset attempts, please try again in 15 minutes' },
+    standardHeaders: true,
+    legacyHeaders: false,
+})

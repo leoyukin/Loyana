@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
 import db from '../db/index.js';
 
 function sanitizeUser(user) {
@@ -115,4 +116,39 @@ export async function getUserById(id) {
 
 export async function getLoginAttempts() {
     return db('login_attempts').orderBy('created_at', 'desc').limit(50)
+}
+
+
+
+export async function resetPasswordWithCode({ email, code, newPassword }) {
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        const err = new Error('New password must be at least 8 characters');
+        err.status = 400;
+        throw err;
+    }
+    function invalidResetError() {
+        const err = new Error('Invalid or expired reset code');
+        err.status = 400;
+        return err;
+    }
+
+    const normalizedEmail = email.trim();
+    const normalizedCode = code.trim().toUpperCase();
+    const tokenHash = crypto.createHash('sha256').update(normalizedCode).digest('hex');
+
+    const user = await db('users').where({ email: normalizedEmail }).first();
+    if (!user) throw invalidResetError();
+
+    const tokenRow = await db('password_reset_tokens')
+        .where({ user_id: user.id, token_hash: tokenHash })
+        .whereNull('used_at')
+        .first();
+
+    if (!tokenRow || new Date(tokenRow.expires_at) < new Date()) throw invalidResetError();
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await db('users').where({ id: user.id }).update({ password_hash: passwordHash });
+    await db('password_reset_tokens').where({ id: tokenRow.id }).update({ used_at: new Date().toISOString() });
+
+    return sanitizeUser(user);
 }

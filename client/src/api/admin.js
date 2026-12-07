@@ -122,3 +122,12 @@ export async function deleteAdminTickets(tickedId) {
     return handleResponse(res);
 
 }
+
+export async function issueAdminResetCode(userId) {
+    const res = await fetch(`/api/admin/users/${userId}/reset-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    });
+    return handleResponse(res);
+
+}

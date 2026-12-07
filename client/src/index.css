@@ -618,6 +618,29 @@ input[type='range']::-moz-range-thumb {
   cursor: pointer;
 }
 
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.auth-forgot-link {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.auth-forgot-link:hover {
+  color: var(--accent-blue);
+  text-decoration: underline;
+}
+
 .auth-actions {
   display: flex;
   align-items: center;
@@ -1359,6 +1382,18 @@ input[type='range']::-moz-range-thumb {
   background: var(--bg-window);
   border: 1px solid var(--border-dim);
   padding: 0.28rem 0.45rem;
+}
+
+.admin-reset-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  background: var(--accent-dim-blue);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-ctl);
+  padding: 0.34rem 0.5rem;
 }
 
 .admin-ticket-row {

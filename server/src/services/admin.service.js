@@ -256,3 +256,42 @@ export async function forceStopNeko() {
     resetRoomFromNeko(lease.roomId);
     return { stopped: true, roomId: lease.roomId };
 }
+
+export async function createPasswordResetCode(adminId, targetUserId) {
+    if (adminId === targetUserId) {
+        const err = new Error('Use profile/account settings instead of resetting your own admin account');
+        err.status = 400;
+        throw err;
+    }
+    const target = await db('users').where({ id: targetUserId }).first();
+    if (!target) {
+        const err = new Error('User not found');
+        err.status = 404;
+        throw err;
+    }
+    if (target.role === 'admin') {
+        const err = new Error('Cannot generate reset code for another admin');
+        err.status = 403;
+        throw err;
+    }
+
+    await db('password_reset_tokens')
+        .where({ user_id: targetUserId })
+        .whereNull('used_at')
+        .del();
+
+    const partA = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const partB = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const rawCode = `RST-${partA}-${partB}`;
+
+    const tokenHash = crypto.createHash('sha256').update(rawCode).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+    await db('password_reset_tokens').insert({ user_id: targetUserId, token_hash: tokenHash, created_by: adminId, expires_at: expiresAt });
+    return {
+        code: rawCode,
+        username: target.username,
+        expiresAt,
+    }
+
+}

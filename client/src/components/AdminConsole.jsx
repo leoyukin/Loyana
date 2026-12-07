@@ -12,6 +12,7 @@ export default function AdminConsole({
     onRevokeInvite,
     onDeleteInvite,
     onChangeRole,
+    onIssueResetCode,
     onRestoreRoom,
     onPurgeRoom,
     onForceStopNeko,
@@ -25,6 +26,17 @@ export default function AdminConsole({
     const [maxUses, setMaxUses] = useState('1');
     const [expiresInDays, setExpiresInDays] = useState('7');
     const [neverExpires, setNeverExpires] = useState(false);
+    const [issuedReset, setIssuedReset] = useState(null);
+    const [copiedReset, setCopiedReset] = useState(false);
+
+    async function handleIssueReset(userId) {
+        if (!onIssueResetCode) return;
+        const data = await onIssueResetCode(userId);
+        if (data?.code) {
+            setIssuedReset(data);
+            setCopiedReset(false);
+        }
+    }
 
     async function handleInviteForm(e) {
         e.preventDefault();
@@ -248,6 +260,34 @@ export default function AdminConsole({
                                 )}
                             </div>
 
+                            {issuedReset && (
+                                <div className="admin-reset-banner">
+                                    <span className="server-telemetry">
+                                        reset_code (@{issuedReset.username} · 15m):{' '}
+                                        <b className="admin-code-text">{issuedReset.code}</b>
+                                    </span>
+                                    <div className="notif-actions">
+                                        <button
+                                            type="button"
+                                            className="tui-mini-btn"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(issuedReset.code);
+                                                setCopiedReset(true);
+                                            }}
+                                        >
+                                            [{copiedReset ? 'copied!' : 'copy'}]
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="tui-mini-btn tui-danger"
+                                            onClick={() => setIssuedReset(null)}
+                                        >
+                                            [×]
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="admin-scroll-list">
                                 {users.map((u) => (
                                     <div key={u.id} className="admin-list-item">
@@ -256,19 +296,33 @@ export default function AdminConsole({
                                             <span>@{u.username}</span>
                                             <span className="role-pill">{u.role}</span>
                                         </div>
-                                        {u.role !== 'admin' && u.id !== currentUser?.id && onChangeRole && (
-                                            <button
-                                                type="button"
-                                                className="tui-mini-btn"
-                                                onClick={() =>
-                                                    onChangeRole(
-                                                        u.id,
-                                                        u.role === 'trusted' ? 'member' : 'trusted'
-                                                    )
-                                                }
-                                            >
-                                                [{u.role === 'trusted' ? 'demote' : 'promote'}]
-                                            </button>
+                                        {u.role !== 'admin' && u.id !== currentUser?.id && (
+                                            <div className="notif-actions">
+                                                {onChangeRole && (
+                                                    <button
+                                                        type="button"
+                                                        className="tui-mini-btn"
+                                                        onClick={() =>
+                                                            onChangeRole(
+                                                                u.id,
+                                                                u.role === 'trusted' ? 'member' : 'trusted'
+                                                            )
+                                                        }
+                                                    >
+                                                        [{u.role === 'trusted' ? 'demote' : 'promote'}]
+                                                    </button>
+                                                )}
+                                                {onIssueResetCode && (
+                                                    <button
+                                                        type="button"
+                                                        className="tui-mini-btn"
+                                                        onClick={() => handleIssueReset(u.id)}
+                                                        title="Generate one-time 15-minute password reset code"
+                                                    >
+                                                        [reset pw]
+                                                    </button>
+                                                )}
+                                            </div>
                                         )}
                                     </div>
                                 ))}

@@ -50,3 +50,12 @@ export async function getLoginAttempts() {
 
 }
 
+export async function resetPassword({ email, code, newPassword }) {
+    const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code, newPassword })
+    });
+    return handleResponse(res);
+}
+
