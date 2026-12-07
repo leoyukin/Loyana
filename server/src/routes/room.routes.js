@@ -1,8 +1,8 @@
 import { Router } from "express";
 import * as roomController from '../controllers/room.controller.js';
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { uploadChatImageMedia, uploadProfileMedia, uploadRoomBgMedia, uploadStickerMedia, } from "../middleware/upload.middleware.js";
-import { roomBgLimiter } from "../middleware/rateLimit.middleware.js";
+import { uploadChatImageMedia, uploadMusicMedia, uploadProfileMedia, uploadRoomBgMedia, uploadStickerMedia, } from "../middleware/upload.middleware.js";
+import { musicQueueLimiter, roomBgLimiter } from "../middleware/rateLimit.middleware.js";
 
 const router = Router();
 
@@ -18,7 +18,9 @@ router.post('/invites/:id/accept', roomController.acceptRoomInvite);
 router.post('/invites/:id/reject', roomController.rejectRoomInvites);
 router.patch('/:id/background', roomBgLimiter, uploadRoomBgMedia, roomController.updateBackground);
 router.delete('/:id/background', roomController.resetBackground);
-router.post('/:id/stream-key/reset', roomController.rotateStreamKey)
+router.post('/:id/stream-key/reset', roomController.rotateStreamKey);
+router.post('/:id/music/upload', musicQueueLimiter, uploadMusicMedia, roomController.uploadRoomMusic);
+router.post('/:id/music/link', musicQueueLimiter, roomController.queueRoomMusicLink);
 
 // Messages
 router.get('/:id/messages', roomController.listMessages);

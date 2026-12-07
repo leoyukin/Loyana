@@ -1,14 +1,14 @@
 :root,
 :root[data-theme='y2k'] {
   --bg-page: #0a0914;
-  --bg-outer: rgba(16, 15, 30, 0.58);
-  --bg-window: rgba(16, 15, 32, 0.5);
-  --bg-crust: rgba(10, 9, 20, 0.42);
-  --bg-stage: rgba(8, 8, 17, 0.68);
-  --bg-elevated: rgba(38, 35, 68, 0.54);
-  --border-dim: rgba(146, 142, 214, 0.28);
-  --border-bright: rgba(175, 168, 245, 0.58);
-  --pane-outline-glow: 0 0 0 1px rgba(165, 158, 240, 0.12), 0 8px 28px rgba(8, 7, 18, 0.55);
+  --bg-outer: rgba(16, 15, 30, 0.48);
+  --bg-window: rgba(16, 15, 32, 0.42);
+  --bg-crust: rgba(10, 9, 20, 0.36);
+  --bg-stage: rgba(8, 8, 17, 0.56);
+  --bg-elevated: rgba(38, 35, 68, 0.48);
+  --border-dim: rgba(146, 142, 214, 0.3);
+  --border-bright: rgba(175, 168, 245, 0.62);
+  --pane-outline-glow: 0 0 0 1px rgba(165, 158, 240, 0.14), 0 8px 28px rgba(8, 7, 18, 0.48);
   --accent-blue: #9da6f7;
   --accent-dim-blue: rgba(157, 166, 247, 0.2);
   --accent-lavender: #b8aef9;
@@ -16,13 +16,13 @@
   --status-online: #7ec4cf;
   --status-error: #e07a8c;
   --text-main: #d5d7f2;
-  --text-muted: #8689b3;
+  --text-muted: #8f93bd;
   --grid-dot: rgba(165, 160, 235, 0.035);
   --banner-grad: linear-gradient(135deg, rgba(31, 26, 58, 0.72) 0%, rgba(44, 39, 82, 0.58) 55%, rgba(15, 14, 30, 0.78) 100%);
   --hub-wallpaper-veil: linear-gradient(180deg,
-      rgba(10, 9, 22, 0.35) 0%,
-      rgba(14, 12, 32, 0.48) 55%,
-      rgba(9, 8, 20, 0.64) 100%);
+      rgba(10, 9, 22, 0.28) 0%,
+      rgba(14, 12, 32, 0.4) 55%,
+      rgba(9, 8, 20, 0.56) 100%);
   --atmo-bg:
     radial-gradient(ellipse 65% 55% at 16% 14%, rgba(98, 86, 168, 0.32) 0%, transparent 70%),
     radial-gradient(ellipse 58% 60% at 84% 80%, rgba(74, 78, 148, 0.28) 0%, transparent 72%),
@@ -32,35 +32,35 @@
       transparent 2px,
       transparent 36px),
     linear-gradient(160deg, #0c0b1a 0%, #171530 45%, #090813 100%);
-  --glass-blur: blur(8px) saturate(135%);
+  --glass-blur: blur(10px) saturate(145%);
   --radius-pane: 8px;
   --radius-ctl: 6px;
 }
 
 :root[data-theme='dark'] {
   --bg-page: #09090b;
-  --bg-outer: rgba(14, 14, 17, 0.62);
-  --bg-window: rgba(14, 14, 17, 0.52);
-  --bg-crust: rgba(8, 8, 10, 0.46);
-  --bg-stage: rgba(7, 7, 9, 0.72);
-  --bg-elevated: rgba(34, 34, 40, 0.58);
-  --border-dim: rgba(255, 255, 255, 0.12);
-  --border-bright: rgba(255, 255, 255, 0.28);
-  --pane-outline-glow: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 8px 28px rgba(0, 0, 0, 0.65);
+  --bg-outer: rgba(14, 14, 17, 0.52);
+  --bg-window: rgba(14, 14, 17, 0.44);
+  --bg-crust: rgba(8, 8, 10, 0.38);
+  --bg-stage: rgba(7, 7, 9, 0.6);
+  --bg-elevated: rgba(34, 34, 40, 0.5);
+  --border-dim: rgba(255, 255, 255, 0.14);
+  --border-bright: rgba(255, 255, 255, 0.3);
+  --pane-outline-glow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 28px rgba(0, 0, 0, 0.56);
   --accent-blue: #e4e4e7;
-  --accent-dim-blue: rgba(255, 255, 255, 0.14);
+  --accent-dim-blue: rgba(255, 255, 255, 0.15);
   --accent-lavender: #f4f4f5;
   --accent-warm: #e5b567;
   --status-online: #7ec4cf;
   --status-error: #f87171;
   --text-main: #f4f4f5;
-  --text-muted: #8e8e98;
+  --text-muted: #9a9aa6;
   --grid-dot: rgba(255, 255, 255, 0.045);
   --banner-grad: linear-gradient(135deg, rgba(24, 24, 28, 0.78) 0%, rgba(36, 36, 42, 0.62) 55%, rgba(12, 12, 15, 0.82) 100%);
   --hub-wallpaper-veil: linear-gradient(180deg,
-      rgba(9, 9, 11, 0.42) 0%,
-      rgba(11, 11, 14, 0.54) 55%,
-      rgba(7, 7, 9, 0.7) 100%);
+      rgba(9, 9, 11, 0.34) 0%,
+      rgba(11, 11, 14, 0.46) 55%,
+      rgba(7, 7, 9, 0.62) 100%);
   --atmo-bg:
     radial-gradient(ellipse 65% 55% at 18% 12%, rgba(64, 64, 74, 0.2) 0%, transparent 70%),
     radial-gradient(ellipse 55% 60% at 82% 78%, rgba(44, 44, 52, 0.18) 0%, transparent 72%),
@@ -70,19 +70,19 @@
       transparent 2px,
       transparent 38px),
     linear-gradient(160deg, #09090b 0%, #121216 50%, #070709 100%);
-  --glass-blur: blur(8px) saturate(135%);
+  --glass-blur: blur(10px) saturate(120%);
 }
 
 :root[data-theme='sakura'] {
   --bg-page: #180d16;
-  --bg-outer: rgba(34, 18, 30, 0.56);
-  --bg-window: rgba(38, 20, 34, 0.48);
-  --bg-crust: rgba(24, 12, 22, 0.4);
-  --bg-stage: rgba(16, 9, 15, 0.66);
-  --bg-elevated: rgba(68, 36, 58, 0.56);
-  --border-dim: rgba(248, 178, 206, 0.32);
-  --border-bright: rgba(255, 198, 222, 0.68);
-  --pane-outline-glow: 0 0 0 1px rgba(255, 192, 218, 0.16), 0 8px 28px rgba(18, 8, 15, 0.55);
+  --bg-outer: rgba(34, 18, 30, 0.46);
+  --bg-window: rgba(38, 20, 34, 0.4);
+  --bg-crust: rgba(26, 13, 24, 0.36);
+  --bg-stage: rgba(16, 9, 15, 0.54);
+  --bg-elevated: rgba(68, 36, 58, 0.48);
+  --border-dim: rgba(248, 178, 206, 0.34);
+  --border-bright: rgba(255, 198, 222, 0.72);
+  --pane-outline-glow: 0 0 0 1px rgba(255, 192, 218, 0.16), 0 8px 28px rgba(18, 8, 15, 0.45);
   --accent-blue: #ff9ec0;
   --accent-dim-blue: rgba(255, 158, 192, 0.24);
   --accent-lavender: #ffc4da;
@@ -90,13 +90,13 @@
   --status-online: #7ec4cf;
   --status-error: #ff7e8b;
   --text-main: #fff0f5;
-  --text-muted: #c29cae;
+  --text-muted: #c8a2b4;
   --grid-dot: rgba(255, 182, 210, 0.08);
   --banner-grad: linear-gradient(135deg, rgba(64, 30, 52, 0.72) 0%, rgba(92, 44, 74, 0.58) 55%, rgba(28, 14, 24, 0.76) 100%);
   --hub-wallpaper-veil: linear-gradient(180deg,
-      rgba(32, 14, 28, 0.28) 0%,
-      rgba(42, 18, 36, 0.4) 55%,
-      rgba(20, 9, 18, 0.58) 100%);
+      rgba(32, 14, 28, 0.24) 0%,
+      rgba(42, 18, 36, 0.36) 55%,
+      rgba(20, 9, 18, 0.52) 100%);
   --atmo-bg:
     radial-gradient(ellipse 65% 55% at 16% 14%, rgba(212, 108, 152, 0.34) 0%, transparent 70%),
     radial-gradient(ellipse 58% 60% at 84% 80%, rgba(164, 82, 126, 0.28) 0%, transparent 72%),
@@ -106,7 +106,7 @@
       transparent 2px,
       transparent 36px),
     linear-gradient(160deg, #1b0e18 0%, #2e1729 45%, #120910 100%);
-  --glass-blur: blur(8px) saturate(135%);
+  --glass-blur: blur(10px) saturate(145%);
 }
 
 * {
@@ -171,6 +171,64 @@ img,
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--accent-blue);
+}
+
+/* Global Frosted-Glass Range Sliders */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-dim-blue) 0%, var(--bg-crust) 100%);
+  border: 1px solid var(--border-dim);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input[type='range']:hover:not(:disabled) {
+  border-color: var(--border-bright);
+}
+
+input[type='range']:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, var(--accent-lavender) 100%);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.15s;
+}
+
+input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 0 8px var(--accent-dim-blue), 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-dim-blue) 0%, var(--bg-crust) 100%);
+  border: 1px solid var(--border-dim);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, var(--accent-lavender) 100%);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  cursor: pointer;
 }
 
 /* Animations */
@@ -1514,21 +1572,78 @@ img,
 }
 
 .adjust-box {
-  font-size: 0.7rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+  padding: 0.45rem 0.55rem;
+  font-size: 0.68rem;
   color: var(--text-muted);
   margin-bottom: 0.55rem;
 }
 
-.adjust-mod {
+.adjust-header {
   display: flex;
-  justify-content: center;
-  text-align: center;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.adjust-mod {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--accent-lavender);
+}
+
+.adjust-reset-btn {
+  background: transparent;
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.58rem;
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.adjust-reset-btn:hover {
+  border-color: var(--accent-blue);
+  background: var(--accent-dim-blue);
+  color: var(--text-main);
 }
 
 .adjust-sliders {
   display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.adjust-row {
+  display: flex;
+  align-items: center;
   gap: 0.45rem;
-  margin-top: 0.2rem;
+  min-width: 0;
+}
+
+.adjust-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.adjust-label {
+  width: 36px;
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.adjust-val {
+  width: 34px;
+  text-align: right;
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  flex-shrink: 0;
 }
 
 .notif-badge {
@@ -2151,6 +2266,375 @@ img,
   justify-content: center;
   gap: 1.25rem;
   padding-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+/* macOS Smoked-Glass Sidebar Mini-Widget */
+.macos-jukebox-wrap {
+  width: 100%;
+}
+
+.macos-player {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  padding: 0.6rem 0.68rem;
+  border-radius: var(--radius-pane);
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+}
+
+.macos-player-mini {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.56rem;
+  border-radius: var(--radius-pane);
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+}
+
+.macos-top {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  min-width: 0;
+}
+
+.macos-art {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  background: var(--bg-window);
+  border: 1px solid var(--border-dim);
+  color: var(--accent-lavender);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.macos-art-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+.macos-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.macos-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.macos-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.macos-artist {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.macos-mini-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.macos-marquee-mask {
+  position: relative;
+  overflow: hidden;
+  text-overflow: clip;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}
+
+.macos-marquee-measure {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.macos-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.2rem;
+  width: max-content;
+  white-space: nowrap;
+  animation: macos-title-slide 11s linear infinite;
+}
+
+.macos-marquee-mask:hover .macos-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes macos-title-slide {
+
+  0%,
+  14% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(calc(-50% - 1.1rem));
+  }
+}
+
+.macos-min-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.15s, background 0.15s;
+}
+
+.macos-min-btn:hover {
+  color: var(--text-main);
+  background: var(--accent-dim-blue);
+}
+
+.macos-scrubber-row {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.macos-time {
+  font-size: 0.58rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.macos-scrubber {
+  flex: 1;
+  min-width: 0;
+  height: 5px;
+}
+
+.macos-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  padding: 0.05rem 0.15rem;
+}
+
+.macos-ctl-btn,
+.macos-play-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.16rem;
+  border-radius: var(--radius-ctl);
+  transition: color 0.15s, background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.macos-ctl-btn {
+  min-width: 28px;
+  height: 24px;
+  padding: 0 0.28rem;
+  font-size: 0.68rem;
+}
+
+.macos-ctl-btn:hover:not(:disabled) {
+  color: var(--text-main);
+  background: var(--accent-dim-blue);
+}
+
+.macos-ctl-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.macos-ctl-active {
+  color: var(--accent-blue);
+  background: var(--accent-dim-blue);
+  border-color: var(--border-bright);
+}
+
+.macos-play-btn {
+  width: 32px;
+  height: 28px;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  background: var(--bg-window);
+  border-color: var(--border-dim);
+}
+
+.macos-play-btn:hover {
+  border-color: var(--accent-blue);
+  background: var(--accent-dim-blue);
+  transform: scale(1.04);
+}
+
+.macos-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-top: 0.15rem;
+  border-top: 1px solid var(--border-dim);
+}
+
+.macos-fx-pill,
+.macos-mini-chip {
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.58rem;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.macos-fx-pill:hover,
+.macos-mini-chip:hover {
+  border-color: var(--accent-blue);
+  background: var(--accent-dim-blue);
+  color: var(--text-main);
+}
+
+.macos-vol-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.macos-vol-mode {
+  padding: 0.08rem 0.32rem;
+  font-size: 0.55rem;
+}
+
+.macos-vol-slider {
+  width: 56px;
+}
+
+.macos-vol-pct {
+  font-size: 0.58rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  width: 28px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.jukebox-mixer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding: 0.52rem 0.62rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+}
+
+.jukebox-mixer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.jukebox-mixer-label {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  width: 118px;
+  flex-shrink: 0;
+}
+
+.jukebox-link-form {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.jukebox-link-btn {
+  padding: 0.28rem 0.55rem;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+
+.jukebox-upload-btn {
+  width: 100%;
+  font-size: 0.66rem;
+  padding: 0.28rem 0.5rem;
+  text-align: center;
+}
+
+.jukebox-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.jukebox-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.32rem 0.45rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+}
+
+.jukebox-queue-now {
+  border-color: var(--accent-blue);
+}
+
+.jukebox-queue-idx {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.jukebox-queue-meta {
+  flex: 1;
+  min-width: 0;
 }
 
 .suite-stage-pfp {
@@ -2555,6 +3039,189 @@ img,
   -webkit-backdrop-filter: var(--glass-blur);
   border-color: var(--border-bright);
   box-shadow: var(--pane-outline-glow);
+}
+
+/* Custom Fitting Glassy Gradients (Y2K · Dark · Sakura) */
+
+/* [Y2K] — Cyber-indigo / twilight-periwinkle / violet-mist translucent glass */
+:root:not([data-theme]) .hub-topbar,
+:root:not([data-theme]) .suite-col-header,
+:root:not([data-theme]) .suite-stage-topbar,
+:root:not([data-theme]) .rooms-window>.window-header,
+:root[data-theme='y2k'] .hub-topbar,
+:root[data-theme='y2k'] .suite-col-header,
+:root[data-theme='y2k'] .suite-stage-topbar,
+:root[data-theme='y2k'] .rooms-window>.window-header {
+  background: linear-gradient(90deg, rgba(38, 34, 72, 0.56) 0%, rgba(22, 20, 44, 0.44) 55%, rgba(44, 38, 82, 0.52) 100%);
+  box-shadow: inset 0 -1px 0 rgba(175, 168, 245, 0.14);
+}
+
+:root:not([data-theme]) .left-rail,
+:root:not([data-theme]) .suite-left-col,
+:root:not([data-theme]) .suite-right-col,
+:root[data-theme='y2k'] .left-rail,
+:root[data-theme='y2k'] .suite-left-col,
+:root[data-theme='y2k'] .suite-right-col {
+  background: linear-gradient(175deg, rgba(30, 27, 58, 0.52) 0%, rgba(15, 14, 30, 0.44) 55%, rgba(28, 25, 54, 0.5) 100%);
+  box-shadow: inset 1px 0 0 rgba(184, 174, 249, 0.08);
+}
+
+:root:not([data-theme]) .rooms-window,
+:root:not([data-theme]) .suite-center-col,
+:root:not([data-theme]) .inner-window,
+:root[data-theme='y2k'] .rooms-window,
+:root[data-theme='y2k'] .suite-center-col,
+:root[data-theme='y2k'] .inner-window {
+  background: linear-gradient(155deg, rgba(28, 25, 56, 0.44) 0%, rgba(14, 13, 28, 0.36) 52%, rgba(34, 30, 66, 0.42) 100%);
+}
+
+:root:not([data-theme]) .tui-modal,
+:root:not([data-theme]) .profile-popover,
+:root:not([data-theme]) .notif-popover,
+:root:not([data-theme]) .sticker-popover,
+:root:not([data-theme]) .suite-settings-modal,
+:root[data-theme='y2k'] .tui-modal,
+:root[data-theme='y2k'] .profile-popover,
+:root[data-theme='y2k'] .notif-popover,
+:root[data-theme='y2k'] .sticker-popover,
+:root[data-theme='y2k'] .suite-settings-modal {
+  background: linear-gradient(148deg, rgba(38, 34, 72, 0.58) 0%, rgba(16, 15, 34, 0.48) 58%, rgba(44, 38, 84, 0.54) 100%);
+  box-shadow: inset 0 1px 0 rgba(198, 192, 255, 0.2), var(--pane-outline-glow);
+}
+
+:root:not([data-theme]) .suite-section,
+:root:not([data-theme]) .suite-box,
+:root:not([data-theme]) .macos-player,
+:root:not([data-theme]) .macos-player-mini,
+:root:not([data-theme]) .room-card,
+:root:not([data-theme]) .adjust-box,
+:root[data-theme='y2k'] .suite-section,
+:root[data-theme='y2k'] .suite-box,
+:root[data-theme='y2k'] .macos-player,
+:root[data-theme='y2k'] .macos-player-mini,
+:root[data-theme='y2k'] .room-card,
+:root[data-theme='y2k'] .adjust-box {
+  background: linear-gradient(145deg, rgba(40, 36, 76, 0.4) 0%, rgba(15, 14, 32, 0.34) 60%, rgba(46, 40, 86, 0.36) 100%);
+  box-shadow: inset 0 1px 0 rgba(190, 184, 252, 0.14);
+}
+
+:root:not([data-theme]) .room-card:hover,
+:root[data-theme='y2k'] .room-card:hover {
+  background: linear-gradient(145deg, rgba(56, 50, 102, 0.52) 0%, rgba(26, 24, 52, 0.44) 60%, rgba(64, 56, 114, 0.48) 100%);
+}
+
+:root:not([data-theme]) .enter-btn,
+:root:not([data-theme]) .palette-btn-active,
+:root:not([data-theme]) .macos-ctl-active,
+:root[data-theme='y2k'] .enter-btn,
+:root[data-theme='y2k'] .palette-btn-active,
+:root[data-theme='y2k'] .macos-ctl-active {
+  background: linear-gradient(135deg, rgba(157, 166, 247, 0.34) 0%, rgba(126, 196, 207, 0.22) 100%);
+  box-shadow: inset 0 1px 0 rgba(218, 222, 255, 0.24);
+}
+
+/* [DARK] — Obsidian / smoked-titanium / silver-rim translucent glass */
+:root[data-theme='dark'] .hub-topbar,
+:root[data-theme='dark'] .suite-col-header,
+:root[data-theme='dark'] .suite-stage-topbar,
+:root[data-theme='dark'] .rooms-window>.window-header {
+  background: linear-gradient(90deg, rgba(38, 38, 46, 0.56) 0%, rgba(20, 20, 25, 0.46) 55%, rgba(34, 34, 42, 0.54) 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme='dark'] .left-rail,
+:root[data-theme='dark'] .suite-left-col,
+:root[data-theme='dark'] .suite-right-col {
+  background: linear-gradient(175deg, rgba(28, 28, 34, 0.54) 0%, rgba(14, 14, 18, 0.46) 55%, rgba(24, 24, 30, 0.52) 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme='dark'] .rooms-window,
+:root[data-theme='dark'] .suite-center-col,
+:root[data-theme='dark'] .inner-window {
+  background: linear-gradient(155deg, rgba(26, 26, 32, 0.46) 0%, rgba(12, 12, 15, 0.38) 52%, rgba(30, 30, 36, 0.44) 100%);
+}
+
+:root[data-theme='dark'] .tui-modal,
+:root[data-theme='dark'] .profile-popover,
+:root[data-theme='dark'] .notif-popover,
+:root[data-theme='dark'] .sticker-popover,
+:root[data-theme='dark'] .suite-settings-modal {
+  background: linear-gradient(148deg, rgba(38, 38, 45, 0.6) 0%, rgba(16, 16, 20, 0.5) 58%, rgba(42, 42, 50, 0.56) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--pane-outline-glow);
+}
+
+:root[data-theme='dark'] .suite-section,
+:root[data-theme='dark'] .suite-box,
+:root[data-theme='dark'] .macos-player,
+:root[data-theme='dark'] .macos-player-mini,
+:root[data-theme='dark'] .room-card,
+:root[data-theme='dark'] .adjust-box {
+  background: linear-gradient(145deg, rgba(36, 36, 44, 0.42) 0%, rgba(14, 14, 18, 0.36) 60%, rgba(40, 40, 48, 0.38) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme='dark'] .room-card:hover {
+  background: linear-gradient(145deg, rgba(50, 50, 60, 0.52) 0%, rgba(24, 24, 30, 0.44) 60%, rgba(56, 56, 66, 0.48) 100%);
+}
+
+:root[data-theme='dark'] .enter-btn,
+:root[data-theme='dark'] .palette-btn-active,
+:root[data-theme='dark'] .macos-ctl-active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(180, 180, 198, 0.12) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* [SAKURA] — Blossom-rose / orchid / warm-peach translucent glass */
+:root[data-theme='sakura'] .hub-topbar,
+:root[data-theme='sakura'] .suite-col-header,
+:root[data-theme='sakura'] .suite-stage-topbar,
+:root[data-theme='sakura'] .rooms-window>.window-header {
+  background: linear-gradient(90deg, rgba(84, 34, 62, 0.56) 0%, rgba(56, 26, 52, 0.44) 55%, rgba(78, 36, 58, 0.52) 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 198, 222, 0.14);
+}
+
+:root[data-theme='sakura'] .left-rail,
+:root[data-theme='sakura'] .suite-left-col,
+:root[data-theme='sakura'] .suite-right-col {
+  background: linear-gradient(175deg, rgba(64, 28, 52, 0.52) 0%, rgba(36, 17, 34, 0.44) 55%, rgba(52, 22, 44, 0.5) 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 206, 228, 0.08);
+}
+
+:root[data-theme='sakura'] .rooms-window,
+:root[data-theme='sakura'] .suite-center-col,
+:root[data-theme='sakura'] .inner-window {
+  background: linear-gradient(155deg, rgba(58, 24, 48, 0.44) 0%, rgba(28, 13, 28, 0.36) 52%, rgba(62, 28, 50, 0.42) 100%);
+}
+
+:root[data-theme='sakura'] .tui-modal,
+:root[data-theme='sakura'] .profile-popover,
+:root[data-theme='sakura'] .notif-popover,
+:root[data-theme='sakura'] .sticker-popover,
+:root[data-theme='sakura'] .suite-settings-modal {
+  background: linear-gradient(148deg, rgba(78, 34, 60, 0.58) 0%, rgba(38, 17, 36, 0.48) 58%, rgba(86, 38, 62, 0.54) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 218, 235, 0.2), var(--pane-outline-glow);
+}
+
+:root[data-theme='sakura'] .suite-section,
+:root[data-theme='sakura'] .suite-box,
+:root[data-theme='sakura'] .macos-player,
+:root[data-theme='sakura'] .macos-player-mini,
+:root[data-theme='sakura'] .room-card,
+:root[data-theme='sakura'] .adjust-box {
+  background: linear-gradient(145deg, rgba(84, 38, 64, 0.4) 0%, rgba(34, 15, 32, 0.34) 60%, rgba(92, 42, 66, 0.36) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 218, 235, 0.14);
+}
+
+:root[data-theme='sakura'] .room-card:hover {
+  background: linear-gradient(145deg, rgba(112, 50, 82, 0.52) 0%, rgba(56, 24, 52, 0.44) 60%, rgba(124, 56, 84, 0.48) 100%);
+}
+
+:root[data-theme='sakura'] .enter-btn,
+:root[data-theme='sakura'] .palette-btn-active,
+:root[data-theme='sakura'] .macos-ctl-active {
+  background: linear-gradient(135deg, rgba(255, 158, 192, 0.34) 0%, rgba(247, 207, 160, 0.24) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 242, 0.24);
 }
 
 .hub-mobile-btn {

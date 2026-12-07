@@ -132,3 +132,26 @@ export async function resetRoomStreamKey(roomId) {
     })
     return handleResponse(res);
 }
+
+export async function uploadRoomMusicFile(roomId, file) {
+    const formData = new FormData()
+    formData.append('music', file);
+    const res = await fetch(`/api/rooms/${roomId}/music/upload`, {
+        method: 'POST',
+        body: formData
+    });
+
+    return handleResponse(res);
+
+}
+
+export async function queueRoomMusicUrl(roomId, url) {
+    const res = await fetch(`/api/rooms/${roomId}/music/link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+    });
+
+    return handleResponse(res);
+
+}

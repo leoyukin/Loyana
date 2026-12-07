@@ -13,6 +13,7 @@ import {
 } from '../api/rooms.js';
 import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
+import MusicCapsule from './MusicCapsule.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
@@ -556,6 +557,12 @@ export default function RoomSuite({
                             {amIObsStreamer ? 'stream key (live)' : 'stream key'}
                         </button>
                     </div>
+                    <MusicCapsule
+                        roomId={room.id}
+                        socket={socket}
+                        deafened={deafened}
+                        showToast={showToast}
+                    />
                     {/* Bottom Hardware + Live Latency Bar */}
                     <div className="suite-dock-card">
                         <div className="suite-dock-telemetry">

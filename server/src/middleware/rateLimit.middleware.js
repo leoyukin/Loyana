@@ -22,4 +22,12 @@ export const profileUpdateLimiter = rateLimit({
     message: { error: 'Profile is under cooldown (15mins)' },
     standardHeaders: true,
     legacyHeaders: false,
-})
+});
+
+export const musicQueueLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 10,
+    message: { error: 'Music queue cooldown active max(max 10 tracks per 5 minutes)' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});

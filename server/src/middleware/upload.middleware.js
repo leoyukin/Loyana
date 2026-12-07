@@ -8,6 +8,13 @@ if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+const musicDir = path.resolve('uploads', 'music');
+if (!fs.existsSync(musicDir)) {
+    fs.mkdirSync(musicDir, { recursive: true });
+}
+
+
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         cb(null, uploadDir);
@@ -17,6 +24,42 @@ const storage = multer.diskStorage({
         cb(null, `${file.fieldname}-${req.user.id}-${Date.now()}${ext}`);
     },
 });
+
+const audioStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, musicDir);
+    },
+    filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `audio-${req.user.id}-${Date.now()}${ext}`);
+    },
+
+});
+
+function audiofileFilter(req, file, cb) {
+    const ext = path.extname(file.originalname).toLocaleLowerCase();
+    const allowed = ['.mp3', '.wav', '.ogg', '.flac', '.m4a', '.webm', '.aac'];
+    if (!allowed.includes(ext)) {
+        const err = new Error('Only MP3, WAV, OGG, FLAC, M4A, AAC, and WEBM audio files are allowed');
+        err.status = 400;
+        return cb(err, false);
+    }
+    return cb(null, true);
+
+}
+
+const audioUpload = multer({ storage: audioStorage, fileFilter: audiofileFilter, limits: { fileSize: 25 * 1024 * 1024 } });
+
+export function uploadMusicMedia(req, res, next) {
+    const handler = audioUpload.single('music');
+    handler(req, res, (err) => {
+        if (err) {
+            return res.status(err.status || 400).json({ error: err.message });
+        }
+        next();
+    });
+}
+
 
 function fileFilter(req, file, cb) {
     const allowedStatic = ['image/png', 'image/jpeg', 'image/webp'];

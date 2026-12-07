@@ -185,21 +185,113 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                     </div>
                     {isEditing && avatarPreview && avatarFile?.type !== 'image/gif' && (
                         <div className="adjust-box">
-                            <div className='adjust-mod'>PFP Adjustment</div>
+                            <div className="adjust-header">
+                                <span className="adjust-mod">pfp framing</span>
+                                <button
+                                    type="button"
+                                    className="adjust-reset-btn"
+                                    onClick={() => {
+                                        setAvatarZoom(1);
+                                        setAvatarPosX(0);
+                                        setAvatarPosY(0);
+                                    }}
+                                >
+                                    reset
+                                </button>
+                            </div>
                             <div className="adjust-sliders">
-                                <input type="range" min="1" max="2" step="0.05" value={avatarZoom} onChange={(e) => setAvatarZoom(Number(e.target.value))} title="Zoom" />
-                                <input type="range" min="-50" max="50" step="1" value={avatarPosX} onChange={(e) => setAvatarPosX(Number(e.target.value))} title="Horizontal Position" />
-                                <input type="range" min="-50" max="50" step="1" value={avatarPosY} onChange={(e) => setAvatarPosY(Number(e.target.value))} title="Vertical Position" />
+                                <label className="adjust-row">
+                                    <span className="adjust-label">zoom</span>
+                                    <input
+                                        type="range"
+                                        min="1"
+                                        max="2"
+                                        step="0.05"
+                                        value={avatarZoom}
+                                        onChange={(e) => setAvatarZoom(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{avatarZoom.toFixed(2)}x</span>
+                                </label>
+                                <label className="adjust-row">
+                                    <span className="adjust-label">pan x</span>
+                                    <input
+                                        type="range"
+                                        min="-50"
+                                        max="50"
+                                        step="1"
+                                        value={avatarPosX}
+                                        onChange={(e) => setAvatarPosX(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{avatarPosX > 0 ? `+${avatarPosX}` : avatarPosX}</span>
+                                </label>
+                                <label className="adjust-row">
+                                    <span className="adjust-label">pan y</span>
+                                    <input
+                                        type="range"
+                                        min="-50"
+                                        max="50"
+                                        step="1"
+                                        value={avatarPosY}
+                                        onChange={(e) => setAvatarPosY(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{avatarPosY > 0 ? `+${avatarPosY}` : avatarPosY}</span>
+                                </label>
                             </div>
                         </div>
                     )}
                     {isEditing && bannerPreview && bannerFile?.type !== 'image/gif' && (
                         <div className="adjust-box">
-                            <div className='adjust-mod'>Banner Adjustment</div>
+                            <div className="adjust-header">
+                                <span className="adjust-mod">banner framing</span>
+                                <button
+                                    type="button"
+                                    className="adjust-reset-btn"
+                                    onClick={() => {
+                                        setBannerZoom(1);
+                                        setBannerPosX(0);
+                                        setBannerPosY(0);
+                                    }}
+                                >
+                                    reset
+                                </button>
+                            </div>
                             <div className="adjust-sliders">
-                                <input type="range" min="1" max="2" step="0.05" value={bannerZoom} onChange={(e) => setBannerZoom(Number(e.target.value))} title="Zoom" />
-                                <input type="range" min="-50" max="50" step="1" value={bannerPosX} onChange={(e) => setBannerPosX(Number(e.target.value))} title="Horizontal Position" />
-                                <input type="range" min="-50" max="50" step="1" value={bannerPosY} onChange={(e) => setBannerPosY(Number(e.target.value))} title="Vertical Position" />
+                                <label className="adjust-row">
+                                    <span className="adjust-label">zoom</span>
+                                    <input
+                                        type="range"
+                                        min="1"
+                                        max="2"
+                                        step="0.05"
+                                        value={bannerZoom}
+                                        onChange={(e) => setBannerZoom(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{bannerZoom.toFixed(2)}x</span>
+                                </label>
+                                <label className="adjust-row">
+                                    <span className="adjust-label">pan x</span>
+                                    <input
+                                        type="range"
+                                        min="-50"
+                                        max="50"
+                                        step="1"
+                                        value={bannerPosX}
+                                        onChange={(e) => setBannerPosX(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{bannerPosX > 0 ? `+${bannerPosX}` : bannerPosX}</span>
+                                </label>
+                                <label className="adjust-row">
+                                    <span className="adjust-label">pan y</span>
+                                    <input
+                                        type="range"
+                                        min="-50"
+                                        max="50"
+                                        step="1"
+                                        value={bannerPosY}
+                                        onChange={(e) => setBannerPosY(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{bannerPosY > 0 ? `+${bannerPosY}` : bannerPosY}</span>
+                                </label>
                             </div>
                         </div>
                     )}

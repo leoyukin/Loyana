@@ -5,6 +5,7 @@ import { getUserById } from "../services/auth.service.js";
 import { getStatus } from "../services/presence.service.js";
 import * as roomService from '../services/room.service.js';
 import { startNeko, stopNeko, getNekoSession } from '../services/neko.service.js';
+import { serializeJukebox, applyJukeboxAction, clearRoomJukebox } from "../services/music.service.js";
 
 const liveRooms = new Map();
 let ioInstance = null;
@@ -96,6 +97,7 @@ export function initSocketServer(httpServer) {
                     }
                 }
                 if (state.users.size === 0) {
+                    clearRoomJukebox(roomId).catch(() => { })
                     if (state.mode === 'neko') {
                         stopNeko(roomId).catch((err) => console.error('stopNeko failed:', err));
                     }
@@ -136,6 +138,7 @@ export function initSocketServer(httpServer) {
                 socket.emit('voice:peers', { roomId: numericRoomId, peerIds: otherIds });
 
                 io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+                socket.emit('music:state', serializeJukebox(numericRoomId));
                 io.emit('rooms:counts', getAllActiveCounts());
 
                 const anyoneStreaming = Array.from(state.users.values()).some(
@@ -342,6 +345,17 @@ export function initSocketServer(httpServer) {
                 socket.emit('room:error', { error: err.message });
             }
         });
+
+        socket.on('music:action', async ({ roomId, ...payload }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            try {
+                const jukebox = await applyJukeboxAction(numericRoomId, payload);
+                io.to(`room:${numericRoomId}`).emit('music:state', jukebox);
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        })
 
         socket.on('disconnect', () => {
             leaveCurrentRoom();

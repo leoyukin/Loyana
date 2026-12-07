@@ -1,4 +1,5 @@
 import * as roomService from '../services/room.service.js';
+import * as musicService from '../services/music.service.js';
 import { emitToRoom } from '../socket/index.js';
 
 export async function listRooms(req, res) {
@@ -183,6 +184,51 @@ export async function rotateStreamKey(req, res) {
     try {
         const result = await roomService.resetRoomStreamKey(req.user.id, Number(req.params.id));
         return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function uploadRoomMusic(req, res) {
+    let track = null;
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'Please select an audio File' });
+        }
+        const roomId = Number(req.params.id);
+        track = musicService.buildUploadedTrack(req.file, req.user.username);
+        await roomService.verifyRoomMember(req.user.id, roomId);
+        const jukebox = await musicService.enqueueTrack(roomId, track);
+        emitToRoom(roomId, 'music:state', jukebox);
+        return res.status(201).json({ jukebox });
+    } catch (err) {
+        if (track) await musicService.deleteMusicFile(track.audioUrl);
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function queueRoomMusicLink(req, res) {
+    try {
+        const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+
+        if (!rawUrl) {
+            return res.status(400).json({ error: 'Please enter a track link' });
+        }
+        const roomId = Number(req.params.id);
+
+        await roomService.verifyRoomMember(req.user.id, roomId);
+
+        const track = await musicService.downloadTrackFromUrl(rawUrl, req.user.username);
+
+        const jukebox = await musicService.enqueueTrack(roomId, track);
+
+        emitToRoom(roomId, 'music:state', jukebox);
+
+        return res.status(201).json({
+            jukebox
+        })
     } catch (err) {
         return res.status(err.status || 500).json({ error: err.message });
     }
