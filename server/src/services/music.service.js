@@ -259,6 +259,7 @@ async function resloveMusicQuery(rawUrl) {
 
 export async function downloadTrackFromUrl(rawUrl, username) {
     const resolved = await resloveMusicQuery(rawUrl);
+    await fs.mkdir(musicDir, { recursive: true });
     const stamp = `yt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const outputTemplate = path.join(musicDir, `${stamp}.%(ext)s`);
     let stdout;
@@ -267,6 +268,7 @@ export async function downloadTrackFromUrl(rawUrl, username) {
             YTDLP_BIN,
             [
                 '--no-playlist',
+                '--js-runtimes', `node:${process.execPath}`,
                 '--max-filesize', '30M',
                 '--match-filter', 'duration <= 900',
                 '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
@@ -278,10 +280,11 @@ export async function downloadTrackFromUrl(rawUrl, username) {
             ],
             { maxBuffer: 10 * 1024 * 1024 }
         ));
-    } catch {
-        const err = new Error('Could not extract audio (check link or 15-min limit)');
-        err.status = 400;
-        throw err;
+    } catch (err) {
+        console.error('yt-dlp failed:', err.stderr || err.message);
+        const outErr = new Error('Could not extract audio (check link or 15-min limit)');
+        outErr.status = 400;
+        throw outErr;
     }
 
     const lastLine = stdout.trim().split('\n').pop()

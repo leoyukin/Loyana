@@ -165,6 +165,29 @@ export default function RoomSuite({
         localStorage.setItem('loyana_stream_vol', String(clamped));
     }
     const viewportRef = useRef(null);
+    const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
+    const [nativeFullscreen, setNativeFullscreen] = useState(false);
+    const isFullscreen = nativeFullscreen || pseudoFullscreen;
+
+    useEffect(() => {
+        function syncFullscreen() {
+            const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            setNativeFullscreen(active);
+        }
+        function onKeyDown(e) {
+            if (e.key === 'Escape') {
+                setPseudoFullscreen(false);
+            }
+        }
+        document.addEventListener('fullscreenchange', syncFullscreen);
+        document.addEventListener('webkitfullscreenchange', syncFullscreen);
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('fullscreenchange', syncFullscreen);
+            document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, []);
     useEffect(() => {
         let cancelled = false;
         getRoomMessages(room.id)
@@ -306,12 +329,38 @@ export default function RoomSuite({
         socket.emit('chat:delete', { messageId });
     }
 
-    function toggleFullscreen() {
-        if (!document.fullscreenElement) {
-            viewportRef.current?.requestFullscreen?.().catch(() => { });
-        } else {
-            document.exitFullscreen?.();
+    async function toggleFullscreen() {
+        if (pseudoFullscreen) {
+            setPseudoFullscreen(false);
+            return;
         }
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            await Promise.resolve(exit?.call(document)).catch(() => { });
+            return;
+        }
+        const el = viewportRef.current;
+        if (!el) return;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (typeof req === 'function') {
+            try {
+                await Promise.resolve(req.call(el));
+                return;
+            } catch {
+                // Fall back below for mobile/iOS browsers that reject div fullscreen
+            }
+        }
+        const video = el.querySelector('video.suite-stream-video');
+        if (video && typeof video.webkitEnterFullscreen === 'function' && video.webkitSupportsFullscreen !== false) {
+            try {
+                video.webkitEnterFullscreen();
+                return;
+            } catch {
+                // Fall back to viewport CSS fullscreen
+            }
+        }
+        setPseudoFullscreen(true);
     }
 
     async function handleStickerUpload(e) {
@@ -393,7 +442,7 @@ export default function RoomSuite({
     const memberSlots = [mergedMembers[0] || user, mergedMembers[1] || null];
     return (
         <div
-            className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''}`}
+            className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''} ${pseudoFullscreen ? 'suite-pseudo-fullscreen' : ''}`}
             style={roomBgUrl ? { '--room-bg-image': `url("${roomBgUrl}")` } : undefined}
         >
             {mobileDrawer && (
@@ -721,7 +770,7 @@ export default function RoomSuite({
                     {/* Main Browser / Stream Viewport */}
                     <div
                         ref={viewportRef}
-                        className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}
+                        className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''} ${pseudoFullscreen ? 'suite-viewport-fullscreen' : ''}`}
                     >
                         {liveState.mode === 'neko' && (
                             <button
@@ -736,9 +785,10 @@ export default function RoomSuite({
                         )}
                         <button
                             type="button"
-                            className="role-pill clickable suite-fullscreen-btn"
+                            className={`role-pill clickable suite-fullscreen-btn ${isFullscreen ? 'icon-box-btn-active' : ''}`}
                             onClick={toggleFullscreen}
-                            title="Toggle Fullscreen"
+                            title={isFullscreen ? 'Exit Fullscreen' : 'Toggle Fullscreen'}
+                            aria-pressed={isFullscreen}
                         >
                             <MaximizeIcon />
                         </button>

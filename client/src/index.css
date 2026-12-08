@@ -2328,6 +2328,51 @@ input[type='range']::-moz-range-thumb {
   margin: auto 0;
 }
 
+.suite-viewport:fullscreen,
+.suite-viewport:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  aspect-ratio: auto;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.suite-layout.suite-pseudo-fullscreen .suite-left-col,
+.suite-layout.suite-pseudo-fullscreen .suite-right-col,
+.suite-layout.suite-pseudo-fullscreen .suite-stage-topbar,
+.suite-layout.suite-pseudo-fullscreen .suite-pfp-row {
+  display: none;
+}
+
+.suite-layout.suite-pseudo-fullscreen .suite-center-col {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.suite-layout.suite-pseudo-fullscreen .suite-stage-body {
+  padding: 0;
+}
+
+.suite-viewport.suite-viewport-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  aspect-ratio: auto;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  z-index: 20000;
+}
+
+.suite-viewport.suite-viewport-fullscreen .suite-fullscreen-btn {
+  top: max(0.45rem, env(safe-area-inset-top));
+  right: max(0.45rem, env(safe-area-inset-right));
+}
+
 .suite-neko-ctrl-pill {
   position: absolute;
   top: 0.45rem;
@@ -2345,6 +2390,18 @@ input[type='range']::-moz-range-thumb {
   z-index: 15;
   padding: 0.22rem;
   opacity: 0.6;
+  touch-action: manipulation;
+}
+
+@media (hover: none) {
+  .suite-fullscreen-btn {
+    opacity: 0.85;
+    padding: 0.42rem;
+  }
+
+  .suite-neko-ctrl-pill {
+    right: 3.1rem;
+  }
 }
 
 .suite-fullscreen-btn:hover {

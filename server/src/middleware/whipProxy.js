@@ -24,5 +24,13 @@ export async function requireWhipOrWhepAccess(req, res, next) {
 export const whipProxy = createProxyMiddleware({
     target: 'http://127.0.0.1:8889',
     changeOrigin: true,
-    pathRewrite: (p) => p.replace(/^\/whip/, '')
-})
+    pathRewrite: (p) => p.replace(/^\/whip/, ''),
+    on: {
+        proxyRes(proxyRes) {
+            const loc = proxyRes.headers.location;
+            if (typeof loc === 'string' && loc.startsWith('/') && !loc.startsWith('/whip/')) {
+                proxyRes.headers.location = `/whip${loc}`;
+            }
+        },
+    },
+});

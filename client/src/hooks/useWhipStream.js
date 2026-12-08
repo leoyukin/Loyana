@@ -21,6 +21,10 @@ export default function useWhipStream({ roomId, active }) {
 
         const mediaStream = new MediaStream();
         pc.ontrack = (e) => {
+            if (e.receiver) {
+                if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+                if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
+            }
             mediaStream.addTrack(e.track);
             if (!cancelled) setObsStream(new MediaStream(mediaStream.getTracks()));
         };
