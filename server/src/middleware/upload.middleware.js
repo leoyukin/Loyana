@@ -21,7 +21,9 @@ const storage = multer.diskStorage({
     },
     filename: (req, file, cb) => {
         const ext = path.extname(file.originalname).toLowerCase();
-        cb(null, `${file.fieldname}-${req.user.id}-${Date.now()}${ext}`);
+        const isRoomMedia = req.baseUrl === '/api/rooms' && (file.fieldname === 'avatar' || file.fieldname === 'banner');
+        const prefix = isRoomMedia ? `room-${file.fieldname}` : file.fieldname;
+        cb(null, `${prefix}-${req.user.id}-${Date.now()}${ext}`);
     },
 });
 

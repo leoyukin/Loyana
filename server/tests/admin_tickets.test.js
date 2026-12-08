@@ -102,6 +102,17 @@ describe('Admin & Ticket Services', () => {
         await restoreDeletedRoom(room.id);
         expect((await listUserRooms(admin.id)).length).toBe(1);
     });
+
+    it('lets admin create more than 2 rooms while keeping non-admin users capped at 2', async () => {
+        await createRoom(admin.id, { name: 'Admin Room 2' });
+        await createRoom(admin.id, { name: 'Admin Room 3' });
+        expect((await listUserRooms(admin.id)).length).toBe(3);
+
+        const member = await db('users').where({ role: 'member' }).first();
+        await createRoom(member.id, { name: 'Member Room 1' });
+        await createRoom(member.id, { name: 'Member Room 2' });
+        await expect(createRoom(member.id, { name: 'Member Room 3' })).rejects.toThrow('Room limit reached');
+    });
 });
 
 describe('Admin & Ticket HTTP Bouncers (Supertest)', () => {
@@ -174,5 +185,26 @@ describe('Admin & Ticket HTTP Bouncers (Supertest)', () => {
         const delRes = await adminAgent.delete(`/api/admin/tickets/${ticketId}`);
         expect(delRes.status).toBe(200);
         expect(delRes.body.deleted).toBe(true);
+
+        // Non-admin blocked from clearing security logs, admin can clear all login attempts
+        const memberAgent = request.agent(app);
+        await memberAgent.post('/api/auth/login').send({
+            email: 'member@test.com',
+            password: 'password123',
+        });
+        const forbiddenClear = await memberAgent.delete('/api/admin/login-attempts');
+        expect(forbiddenClear.status).toBe(403);
+
+        const beforeClear = await adminAgent.get('/api/admin/login-attempts');
+        expect(beforeClear.status).toBe(200);
+        expect(beforeClear.body.attempts.length).toBeGreaterThanOrEqual(1);
+
+        const clearRes = await adminAgent.delete('/api/admin/login-attempts');
+        expect(clearRes.status).toBe(200);
+        expect(clearRes.body.cleared).toBe(true);
+
+        const afterClear = await adminAgent.get('/api/admin/login-attempts');
+        expect(afterClear.status).toBe(200);
+        expect(afterClear.body.attempts).toEqual([]);
     });
 });

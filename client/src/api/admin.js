@@ -131,3 +131,11 @@ export async function issueAdminResetCode(userId) {
     return handleResponse(res);
 
 }
+
+export async function clearAdminLoginAttempts() {
+    const res = await fetch('/api/admin/login-attempts', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' }
+    });
+    return handleResponse(res);
+}

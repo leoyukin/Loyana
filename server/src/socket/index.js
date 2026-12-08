@@ -6,6 +6,8 @@ import { getStatus } from "../services/presence.service.js";
 import * as roomService from '../services/room.service.js';
 import { startNeko, stopNeko, getNekoSession } from '../services/neko.service.js';
 import { serializeJukebox, applyJukeboxAction, clearRoomJukebox } from "../services/music.service.js";
+import * as dmService from '../services/dm.service.js';
+
 
 const liveRooms = new Map();
 let ioInstance = null;
@@ -72,6 +74,7 @@ export function initSocketServer(httpServer) {
         const profile = await getProfileByUsername(user.username);
         let currentRoomId = null;
 
+        socket.join(`user:${user.id}`);
         socket.emit('rooms:counts', getAllActiveCounts());
 
         function leaveCurrentRoom() {
@@ -346,6 +349,38 @@ export function initSocketServer(httpServer) {
             }
         });
 
+        socket.on('dm:send', async ({ recipientId, content, stickerUrl }) => {
+            try {
+                const targetId = Number(recipientId);
+                const savedMessage = await dmService.createDirectMessage(user.id, targetId, {
+                    content,
+                    stickerUrl,
+                });
+                emitToUsers([user.id, targetId], 'dm:message', savedMessage);
+            } catch (err) {
+                socket.emit('dm:error', { error: err.message });
+            }
+        });
+
+        socket.on('dm:delete', async ({ messageId }) => {
+            try {
+                const deleted = await dmService.softDeleteDirectMessage(user.id, Number(messageId));
+                emitToUsers([deleted.senderId, deleted.recipientId], 'dm:message_deleted', deleted);
+            } catch (err) {
+                socket.emit('dm:error', { error: err.message });
+            }
+        });
+
+        socket.on('dm:read', async ({ friendId }) => {
+            try {
+                const targetId = Number(friendId);
+                await dmService.markThreadRead(user.id, targetId);
+                emitToUsers([user.id], 'dm:thread_read', { friendId: targetId });
+            } catch {
+                // 
+            }
+        });
+
         socket.on('music:action', async ({ roomId, ...payload }) => {
             const numericRoomId = Number(roomId);
             if (currentRoomId !== numericRoomId) return;
@@ -383,6 +418,13 @@ export function resetRoomFromNeko(roomId) {
 export function emitToRoom(roomId, event, payload) {
     if (ioInstance) {
         ioInstance.to(`room:${Number(roomId)}`).emit(event, payload);
+    }
+}
+
+export function emitToUsers(userIds, event, payload) {
+    if (!ioInstance) return;
+    for (const id of new Set(userIds.map(Number))) {
+        ioInstance.to(`user:${id}`).emit(event, payload);
     }
 }
 

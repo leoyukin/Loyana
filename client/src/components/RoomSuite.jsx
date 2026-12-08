@@ -102,13 +102,33 @@ export default function RoomSuite({
     const [lightboxImage, setLightboxImage] = useState(null);
     const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
     const [showRoomSettings, setShowRoomSettings] = useState(false);
+    const [showAudioSettings, setShowAudioSettings] = useState(false);
+    const [streamingMinimized, setStreamingMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
     const whipUrl = `${window.location.origin}/whip/room_${room.id}/whip`;
-    const { micOn, deafened, toggleMic, toggleDeafen, connection, speaking, pingMs } = useVoiceChat({
+    const {
+        micOn,
+        deafened,
+        toggleMic,
+        toggleDeafen,
+        connection,
+        speaking,
+        pingMs,
+        micDevices,
+        selectedMicId,
+        selectMicDevice,
+        refreshMicDevices,
+        micGain,
+        setMicGain,
+        voiceVolume,
+        setVoiceVolume,
+        micProcessing,
+        toggleMicProcessing,
+    } = useVoiceChat({
         socket,
         roomId: room.id,
         showToast,
@@ -132,7 +152,18 @@ export default function RoomSuite({
     });
     const { obsStream, obsStats } = useWhipStream({ roomId: room.id, active: liveState.mode === 'obs' })
     const [swapStreams, setSwapStreams] = useState(false);
-    const [mediaVolume, setMediaVolume] = useState(0.8);
+    const [mediaVolume, setMediaVolumeState] = useState(() => {
+        const raw = localStorage.getItem('loyana_stream_vol');
+        if (raw === null || raw === '') return 0.8;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.8;
+    });
+
+    function updateMediaVolume(val) {
+        const clamped = Math.min(1, Math.max(0, Number(Number(val).toFixed(2))));
+        setMediaVolumeState(clamped);
+        localStorage.setItem('loyana_stream_vol', String(clamped));
+    }
     const viewportRef = useRef(null);
     useEffect(() => {
         let cancelled = false;
@@ -524,38 +555,67 @@ export default function RoomSuite({
                                     max="1"
                                     step="0.05"
                                     value={mediaVolume}
-                                    onChange={(e) => setMediaVolume(Number(e.target.value))}
+                                    onChange={(e) => updateMediaVolume(Number(e.target.value))}
                                 />
                             </label>
                         </div>
                     )}
                 </div>
                 <div className="suite-left-bottom">
-                    {/* Stream / Neko / Stream Key Launch Controls */}
+                    {/* Collapsible Lounge Streaming Card */}
                     <div className="suite-box suite-launch-card">
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-channel-btn ${amIStreaming ? 'icon-box-btn-active' : ''}`}
-                            onClick={handleToggleStream}
-                        >
-                            {amIStreaming ? 'stop streaming' : 'start streaming'}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={!canUseNeko}
-                            className={`switch-mode-btn suite-channel-btn ${liveState.mode === 'neko' ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => handleSetMode('neko')}
-                            title={canUseNeko ? 'Start or stop shared virtual browser' : 'Admin & Trusted only'}
-                        >
-                            {liveState.mode === 'neko' ? 'stop neko' : 'start neko'}
-                        </button>
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-channel-btn ${showStreamKeyModal || amIObsStreamer ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => setShowStreamKeyModal(true)}
-                        >
-                            {amIObsStreamer ? 'stream key (live)' : 'stream key'}
-                        </button>
+                        <div className="suite-collapse-header">
+                            <span className="suite-collapse-title">
+                                Lounge Streaming
+                                {(amIStreaming || liveState.mode === 'neko' || amIObsStreamer) && (
+                                    <span className="role-pill role-pill-online suite-ctrl-pill">LIVE</span>
+                                )}
+                            </span>
+                            <button
+                                type="button"
+                                className="macos-min-btn"
+                                onClick={() => setStreamingMinimized((prev) => !prev)}
+                                title={streamingMinimized ? 'Expand Lounge Streaming' : 'Minimize Lounge Streaming'}
+                            >
+                                {streamingMinimized ? '+' : '−'}
+                            </button>
+                        </div>
+                        {!streamingMinimized && (
+                            <>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-channel-btn ${amIStreaming ? 'icon-box-btn-active' : ''}`}
+                                    onClick={handleToggleStream}
+                                >
+                                    {amIStreaming ? 'stop streaming' : 'start streaming'}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!canUseNeko}
+                                    className={`switch-mode-btn suite-channel-btn ${liveState.mode === 'neko' ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => handleSetMode('neko')}
+                                    title={canUseNeko ? 'Start or stop shared virtual browser' : 'Admin & Trusted only'}
+                                >
+                                    {liveState.mode === 'neko' ? 'stop neko' : 'start neko'}
+                                </button>
+                                {liveState.mode === 'neko' && (
+                                    <button
+                                        type="button"
+                                        className={`switch-mode-btn suite-channel-btn ${isHoldingNeko ? 'icon-box-btn-active' : ''}`}
+                                        onClick={handleTakeControl}
+                                    >
+                                        {isHoldingNeko ? 'holding browser ctrl' : 'take browser ctrl'}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-channel-btn ${showStreamKeyModal || amIObsStreamer ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setShowStreamKeyModal(true)}
+                                >
+                                    {amIObsStreamer ? 'stream key (live)' : 'stream key'}
+                                </button>
+                            </>
+                        )}
                     </div>
                     <MusicCapsule
                         roomId={room.id}
@@ -595,13 +655,15 @@ export default function RoomSuite({
                             </button>
                             <button
                                 type="button"
-                                className={`switch-mode-btn suite-dock-btn ${isHoldingNeko ? 'icon-box-btn-active' : ''}`}
-                                disabled={liveState.mode !== 'neko'}
-                                onClick={handleTakeControl}
-                                title={liveState.mode !== 'neko' ? 'Only available during Neko browser mode' : 'Take control'}
+                                className={`switch-mode-btn suite-dock-btn ${showAudioSettings ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => {
+                                    refreshMicDevices();
+                                    setShowAudioSettings(true);
+                                }}
+                                title="Mic & Audio Settings"
                             >
-                                <MouseIcon />
-                                <span>{isHoldingNeko ? 'holding' : 'take ctrl'}</span>
+                                <SettingsIcon size={15} />
+                                <span>settings</span>
                             </button>
                         </div>
                     </div>
@@ -661,6 +723,17 @@ export default function RoomSuite({
                         ref={viewportRef}
                         className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}
                     >
+                        {liveState.mode === 'neko' && (
+                            <button
+                                type="button"
+                                className={`role-pill clickable suite-neko-ctrl-pill ${isHoldingNeko ? 'role-pill-online' : ''}`}
+                                onClick={handleTakeControl}
+                                title="Take Neko browser keyboard & mouse control"
+                            >
+                                <MouseIcon size={13} />
+                                <span>{isHoldingNeko ? 'holding ctrl' : 'take ctrl'}</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="role-pill clickable suite-fullscreen-btn"
@@ -885,12 +958,20 @@ export default function RoomSuite({
                                                 </button>
                                             )}
                                             {msg.stickerUrl && (
-                                                <img src={msg.stickerUrl} alt="sticker" className="suite-msg-sticker" />
+                                                <img
+                                                    src={msg.stickerUrl}
+                                                    alt="sticker"
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="suite-msg-sticker"
+                                                />
                                             )}
                                             {msg.imageUrl && (
                                                 <img
                                                     src={msg.imageUrl}
                                                     alt="attachment"
+                                                    loading="lazy"
+                                                    decoding="async"
                                                     className="suite-msg-image clickable"
                                                     onClick={() => setLightboxImage(msg.imageUrl)}
                                                     title="Click to view full image"
@@ -1039,20 +1120,6 @@ export default function RoomSuite({
                                 )}
                             </div>
                         </div>
-                        <div className="suite-modal-section">
-                            <div className="suite-section-title">audio & stage mix</div>
-                            <label className="suite-vol-control suite-modal-slider">
-                                <span>stream volume ({Math.round(mediaVolume * 100)}%)</span>
-                                <input
-                                    type="range"
-                                    min="0"
-                                    max="1"
-                                    step="0.05"
-                                    value={mediaVolume}
-                                    onChange={(e) => setMediaVolume(Number(e.target.value))}
-                                />
-                            </label>
-                        </div>
                         {isOwner && (
                             <div className="suite-modal-section suite-danger-zone">
                                 <div className="suite-section-title">danger zone (owner)</div>
@@ -1155,6 +1222,100 @@ export default function RoomSuite({
                             className="suite-lightbox-img"
                         />
                     </TiltCard>
+                </div>
+            )}
+            {showAudioSettings && (
+                <div className="modal-backdrop" onClick={() => setShowAudioSettings(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[voice_&_audio]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowAudioSettings(false)}
+                                title="Close Audio Settings"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">microphone input</div>
+                            <select
+                                className="retro-input suite-invite-input"
+                                value={selectedMicId}
+                                onChange={(e) => selectMicDevice(e.target.value)}
+                                title="Select microphone input device"
+                            >
+                                <option value="">system default microphone</option>
+                                {micDevices.map((d, idx) => (
+                                    <option key={d.deviceId || `mic-${idx}`} value={d.deviceId}>
+                                        {d.label || `microphone ${idx + 1}`}
+                                    </option>
+                                ))}
+                            </select>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>mic gain ({Math.round(micGain * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1.5"
+                                    step="0.05"
+                                    value={micGain}
+                                    onChange={(e) => setMicGain(Number(e.target.value))}
+                                />
+                            </label>
+                            <div className="suite-fps-group">
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.noiseSuppression ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('noiseSuppression')}
+                                >
+                                    noise gate
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.echoCancellation ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('echoCancellation')}
+                                >
+                                    echo cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.autoGainControl ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('autoGainControl')}
+                                >
+                                    auto gain
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">output levels</div>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>partner voice ({Math.round(voiceVolume * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={voiceVolume}
+                                    onChange={(e) => setVoiceVolume(Number(e.target.value))}
+                                />
+                            </label>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>stage / stream ({Math.round(mediaVolume * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={mediaVolume}
+                                    onChange={(e) => updateMediaVolume(Number(e.target.value))}
+                                />
+                            </label>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

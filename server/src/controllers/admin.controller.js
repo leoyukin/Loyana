@@ -70,6 +70,14 @@ export async function listLoginAttempts(req, res) {
         return res.status(err.status || 500).json({ error: err.message });
     }
 }
+export async function clearLoginAttempts(req, res) {
+    try {
+        const result = await adminService.clearSecurityLogs();
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+}
 export async function listDeletedRooms(req, res) {
     try {
         const rooms = await adminService.listDeletedRooms();

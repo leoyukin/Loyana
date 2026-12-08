@@ -295,3 +295,8 @@ export async function createPasswordResetCode(adminId, targetUserId) {
     }
 
 }
+
+export async function clearSecurityLogs() {
+    const deletedCount = await db('login_attempts').del();
+    return { cleared: true, deletedCount };
+}

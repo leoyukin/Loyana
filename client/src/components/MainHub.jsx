@@ -7,7 +7,9 @@ import RoomSuite from './RoomSuite.jsx';
 import LoadingDots from './LoadingDots.jsx';
 import TicketModal from './TicketModal.jsx';
 import AdminConsole from './AdminConsole.jsx';
+import DirectMessagePane from './DirectMessagePane.jsx';
 import { getProfile } from '../api/profile.js';
+import { getUnreadDmCounts } from '../api/dms.js';
 import { submitBugTicket } from '../api/tickets.js';
 import usePresence from '../hooks/usePresence.js';
 import {
@@ -30,10 +32,11 @@ import {
     BellIcon,
     AlertTriangleIcon,
     MenuIcon,
+    ChatIcon,
 } from './Icons.jsx';
 import TiltCard from './TiltCard.jsx';
 import * as adminInput from '../api/admin.js'
-const APP_VERSION = 'v0.9';
+const APP_VERSION = 'v1.0';
 
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -61,7 +64,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [selectedProfile, setSelectedProfile] = useState(null);
     const [canEditModal, setCanEditModal] = useState(false);
 
-    // Admin state — Dojo Step 3: populate from client/src/api/admin.js!
+
     const [attempts, setAttempts] = useState([]);
     const [adminOverview, setAdminOverview] = useState(null);
     const [adminInvites, setAdminInvites] = useState([]);
@@ -70,10 +73,22 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [tickets, setTickets] = useState([]);
 
     const [friendSearch, setFriendSearch] = useState('');
+    const [activeDmFriend, setActiveDmFriend] = useState(null);
+    const [unreadDms, setUnreadDms] = useState({});
     const [toast, setToast] = useState(null);
     const [socket, setSocket] = useState(null);
     const myStatus = usePresence();
     const toastTimerRef = useRef(null);
+    const activeDmFriendRef = useRef(null);
+    const activeRoomRef = useRef(null);
+
+    useEffect(() => {
+        activeDmFriendRef.current = activeDmFriend;
+    }, [activeDmFriend]);
+
+    useEffect(() => {
+        activeRoomRef.current = activeRoom;
+    }, [activeRoom]);
 
     const showToast = useCallback((message, type = 'success') => {
         setToast({ message, type });
@@ -109,7 +124,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         }
 
     }, [user.role])
-    // Preview sync so clicking [Y2K] / [WARM] switches CSS variables immediately
+
     useEffect(() => {
         document.documentElement.dataset.theme = palette;
         localStorage.setItem('loyana_palette', palette);
@@ -117,16 +132,18 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
 
     async function refreshSocialData() {
         try {
-            const [friendsData, requestsData, roomsData, invitesData] = await Promise.all([
+            const [friendsData, requestsData, roomsData, invitesData, dmUnreadData] = await Promise.all([
                 getFriends(),
                 getFriendRequests(),
                 getRooms(),
                 getRoomInvites(),
+                getUnreadDmCounts(),
             ]);
             setFriends(friendsData.friends);
             setRequests(requestsData.requests);
             setRooms(roomsData.rooms);
             setRoomInvites(invitesData.invites);
+            setUnreadDms(dmUnreadData.counts || {});
         } catch {
             // 
         }
@@ -135,8 +152,8 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     useEffect(() => {
         let cancelled = false;
         function loadSocial() {
-            Promise.all([getFriends(), getFriendRequests(), getRooms(), getRoomInvites()])
-                .then(([friendsData, requestsData, roomsData, invitesData]) => {
+            Promise.all([getFriends(), getFriendRequests(), getRooms(), getRoomInvites(), getUnreadDmCounts()])
+                .then(([friendsData, requestsData, roomsData, invitesData, dmUnreadData]) => {
                     if (cancelled) return;
                     setFriends(friendsData.friends);
                     setRequests(requestsData.requests);
@@ -147,6 +164,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         if (found) setActiveRoom((prev) => prev || found);
                     }
                     setRoomInvites(invitesData.invites);
+                    setUnreadDms(dmUnreadData.counts || {});
                 })
                 .catch(() => { });
         }
@@ -190,6 +208,31 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         newSocket.on('rooms:counts', (counts) => {
             if (!cancelled) setActiveCounts(counts || {});
         });
+        newSocket.on('dm:message', (msg) => {
+            if (cancelled || !msg || msg.recipientId !== user.id || msg.senderId === user.id) return;
+            const viewingNow = !activeRoomRef.current && activeDmFriendRef.current?.id === msg.senderId;
+            if (!viewingNow) {
+                setUnreadDms((prev) => ({
+                    ...prev,
+                    [msg.senderId]: (prev[msg.senderId] || 0) + 1,
+                }));
+                const preview = msg.content
+                    ? msg.content.slice(0, 38)
+                    : msg.stickerUrl
+                        ? '[sticker]'
+                        : '[image]';
+                showToast(`DM from @${msg.username}: ${preview}`, 'success');
+            }
+        });
+        newSocket.on('dm:thread_read', ({ friendId }) => {
+            if (cancelled) return;
+            setUnreadDms((prev) => {
+                if (!prev[friendId]) return prev;
+                const next = { ...prev };
+                delete next[friendId];
+                return next;
+            });
+        });
 
         return () => {
             cancelled = true;
@@ -197,7 +240,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             newSocket.disconnect();
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         };
-    }, [user.username, user.role]);
+    }, [user.id, user.username, user.role, showToast]);
 
     async function handleLogout() {
         await logout();
@@ -274,6 +317,16 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         tickets,
         onRefreshAdmin: () => {
             refreshAdminData()
+        },
+        onClearAttempts: async () => {
+            try {
+                const data = await adminInput.clearAdminLoginAttempts();
+                setAttempts([]);
+                showToast(`Cleared ${data.deletedCount ?? 0} security log${data.deletedCount === 1 ? '' : 's'}`, 'success');
+                return data;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         },
         onCreateInvite: async (payload) => {
             try {
@@ -504,19 +557,26 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                 ) : (
                                     friends.map((friend) => {
                                         const fStatus = getStatus(friend);
+                                        const unread = unreadDms[friend.id] || 0;
+                                        const isDmOpen = activeDmFriend?.id === friend.id;
                                         return (
                                             <TiltCard
                                                 key={friend.id}
                                                 as="button"
                                                 type="button"
                                                 maxDeg={6}
-                                                className="friend-row-btn"
+                                                className={`friend-row-btn ${isDmOpen ? 'friend-row-active' : ''}`}
                                                 onClick={() => {
-                                                    setCanEditModal(false);
-                                                    setSelectedProfile(friend);
+                                                    setActiveDmFriend((prev) => (prev?.id === friend.id ? null : friend));
+                                                    setUnreadDms((prev) => {
+                                                        if (!prev[friend.id]) return prev;
+                                                        const next = { ...prev };
+                                                        delete next[friend.id];
+                                                        return next;
+                                                    });
                                                     setMobileRailOpen(false);
                                                 }}
-                                                title={`@${friend.username} (${fStatus})`}
+                                                title={`Message @${friend.username} (${fStatus})`}
                                             >
                                                 <div className="avatar-circle friend-avatar">
                                                     {friend.avatarUrl ? (
@@ -530,12 +590,20 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                         friend.username.slice(0, 2).toUpperCase()
                                                     )}
                                                     <span className={`status-dot dot-${fStatus}`} />
+                                                    {unread > 0 && (
+                                                        <span className="notif-badge friend-unread-badge">{unread}</span>
+                                                    )}
                                                 </div>
                                                 {(sidebarExpanded || mobileRailOpen) && (
-                                                    <div className="friend-row-meta">
-                                                        <span className="friend-row-name">@{friend.username}</span>
-                                                        <span className="server-telemetry">{fStatus}</span>
-                                                    </div>
+                                                    <>
+                                                        <div className="friend-row-meta">
+                                                            <span className="friend-row-name">@{friend.username}</span>
+                                                            <span className="server-telemetry">{fStatus}</span>
+                                                        </div>
+                                                        <span className="friend-dm-icon">
+                                                            <ChatIcon size={13} />
+                                                        </span>
+                                                    </>
                                                 )}
                                             </TiltCard>
                                         );
@@ -719,14 +787,16 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             </div>
 
                             <div className="rooms-footer">
-                                <span className="server-telemetry">slots: {rooms.length}/2 rooms</span>
+                                <span className="server-telemetry">
+                                    slots: {rooms.length}/{user.role === 'admin' ? '∞' : 2} rooms
+                                </span>
                                 <button
                                     type="button"
-                                    disabled={rooms.length >= 2}
+                                    disabled={user.role !== 'admin' && rooms.length >= 2}
                                     className="switch-mode-btn create-room-btn"
                                     onClick={() => setShowCreateRoom(true)}
                                 >
-                                    {rooms.length >= 2 ? 'max 2 rooms' : 'Create room +'}
+                                    {user.role !== 'admin' && rooms.length >= 2 ? 'max 2 rooms' : 'Create room +'}
                                 </button>
                             </div>
                         </div>
@@ -740,6 +810,25 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             />
                         )}
                     </div>
+
+                    {/* Docked Direct Message Drawer / Column */}
+                    {activeDmFriend && (() => {
+                        const liveFriend = friends.find((f) => f.id === activeDmFriend.id) || activeDmFriend;
+                        return (
+                            <DirectMessagePane
+                                user={user}
+                                friend={liveFriend}
+                                friendStatus={getStatus(liveFriend)}
+                                socket={socket}
+                                onClose={() => setActiveDmFriend(null)}
+                                onOpenProfile={(target) => {
+                                    setCanEditModal(false);
+                                    setSelectedProfile(target);
+                                }}
+                                showToast={showToast}
+                            />
+                        );
+                    })()}
                 </div>
             )}
 

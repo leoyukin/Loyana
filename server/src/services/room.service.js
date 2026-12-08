@@ -21,11 +21,12 @@ async function deleteOldUpload(fileUrl) {
 
 async function deleteUploadIfUnused(fileUrl) {
     if (!fileUrl) return;
-    const [inStickers, inMessages] = await Promise.all([
+    const [inStickers, inMessages, inDms] = await Promise.all([
         db('stickers').where({ file_url: fileUrl }).first(),
         db('messages').where({ sticker_url: fileUrl }).first(),
+        db('direct_messages').where({ sticker_url: fileUrl }).first(),
     ]);
-    if (!inStickers && !inMessages) {
+    if (!inStickers && !inMessages && !inDms) {
         await deleteOldUpload(fileUrl);
     }
 
@@ -102,13 +103,18 @@ export async function listUserRooms(userId) {
 export async function createRoom(ownerId, { name, avatarUrl, bannerUrl }) {
     const cleanName = typeof name === 'string' ? name.trim() : '';
     if (!cleanName || cleanName.length > 20) {
+        if (avatarUrl) await deleteOldUpload(avatarUrl);
+        if (bannerUrl) await deleteOldUpload(bannerUrl);
         const err = new Error('Room name must be between 1 and 20 characters');
         err.status = 400;
         throw err;
     }
 
-    const existingRooms = await listUserRooms(ownerId);
-    if (existingRooms.length >= 2) {
+    const [existingRooms, owner] = await Promise.all([
+        listUserRooms(ownerId),
+        db('users').where({ id: ownerId }).select('role').first(),
+    ]);
+    if (owner?.role !== 'admin' && existingRooms.length >= 2) {
         if (avatarUrl) await deleteOldUpload(avatarUrl);
         if (bannerUrl) await deleteOldUpload(bannerUrl);
         const err = new Error('Room limit reached (max 2 rooms)');
@@ -257,8 +263,11 @@ export async function respondToRoomInvite(userId, inviteId, action) {
         throw err;
     }
     if (action === 'accept') {
-        const existingRooms = await listUserRooms(userId);
-        if (existingRooms.length >= 2) {
+        const [existingRooms, user] = await Promise.all([
+            listUserRooms(userId),
+            db('users').where({ id: userId }).select('role').first(),
+        ]);
+        if (user?.role !== 'admin' && existingRooms.length >= 2) {
             const err = new Error('You already have the maximum of 2 rooms');
             err.status = 400;
             throw err;

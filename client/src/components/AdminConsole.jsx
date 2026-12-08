@@ -19,6 +19,7 @@ export default function AdminConsole({
     onToggleTicketStatus,
     onDeleteTicket,
     onRefreshAdmin,
+    onClearAttempts,
 }) {
     const [activeTab, setActiveTab] = useState('security');
     const [customCode, setCustomCode] = useState('');
@@ -109,6 +110,21 @@ export default function AdminConsole({
                 {/* TAB 1: SECURITY LOGS */}
                 {activeTab === 'security' && (
                     <div className="admin-log-table">
+                        {attempts.length > 0 && onClearAttempts && (
+                            <div className="admin-neko-bar">
+                                <span className="server-telemetry">
+                                    audit_buffer: {attempts.length} event{attempts.length === 1 ? '' : 's'}
+                                </span>
+                                <button
+                                    type="button"
+                                    className="tui-mini-btn tui-danger"
+                                    onClick={onClearAttempts}
+                                    title="Clear all recorded security login logs"
+                                >
+                                    [clear logs]
+                                </button>
+                            </div>
+                        )}
                         {attempts.length === 0 ? (
                             <div className="admin-empty">no login attempts recorded yet.</div>
                         ) : (

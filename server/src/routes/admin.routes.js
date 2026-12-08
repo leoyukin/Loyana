@@ -12,6 +12,7 @@ router.delete('/invites/:id', adminController.deleteInvites);
 router.get('/users', adminController.listUsers);
 router.patch('/users/:id/role', adminController.changeUserRole);
 router.get('/login-attempts', adminController.listLoginAttempts);
+router.delete('/login-attempts', adminController.clearLoginAttempts);
 router.get('/deleted-rooms', adminController.listDeletedRooms);
 router.post('/deleted-rooms/:id/restore', adminController.restoreRoom);
 router.delete('/deleted-rooms/:id', adminController.purgeRoom);
