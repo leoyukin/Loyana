@@ -1,0 +1,159 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import db from '../src/db/index.js';
+import { registerUser } from '../src/services/auth.service.js';
+import { createInviteCode, purgeDeletedRoomNow } from '../src/services/admin.service.js';
+import {
+    createRoom,
+    deleteRoom,
+    inviteFriendToRoom,
+    respondToRoomInvite,
+    updateRoomBackground,
+    clearRoomBackground,
+    createRoomMessage,
+    getRoomMessages,
+    softDeleteMessage,
+    listUserRooms,
+} from '../src/services/room.service.js';
+
+const uploadDir = path.resolve('uploads');
+const createdFiles = [];
+
+async function makeDummyUpload(name) {
+    await fs.mkdir(uploadDir, { recursive: true });
+    const fullPath = path.join(uploadDir, name);
+    await fs.writeFile(fullPath, 'dummy-image-bytes');
+    createdFiles.push(fullPath);
+    return `/uploads/${name}`;
+}
+
+async function fileExists(fileUrl) {
+    const fullPath = path.join(uploadDir, path.basename(fileUrl));
+    try {
+        await fs.access(fullPath);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+afterAll(async () => {
+    for (const fullPath of createdFiles) {
+        try {
+            await fs.unlink(fullPath);
+        } catch {
+            // already deleted during test
+        }
+    }
+    await db.destroy();
+});
+
+describe('Room Suite v2 — Shared Backgrounds, Chat Images & Disk Cleanup', () => {
+    let admin;
+    let guest;
+    let outsider;
+    let room;
+
+    beforeAll(async () => {
+        await db.migrate.latest();
+        await db.seed.run();
+        admin = await db('users').where({ role: 'admin' }).first();
+
+        const invite = await createInviteCode(admin.id, {
+            code: 'SUITE-V2-INV',
+            maxUses: 5,
+        });
+
+        guest = await registerUser({
+            email: 'suiteguest@test.com',
+            username: 'suite_guest',
+            password: 'password123',
+            inviteCode: invite.code,
+        });
+
+        outsider = await registerUser({
+            email: 'suiteoutsider@test.com',
+            username: 'suite_outsider',
+            password: 'password123',
+            inviteCode: invite.code,
+        });
+
+        room = await createRoom(admin.id, { name: 'Lounge Two' });
+        const roomInv = await inviteFriendToRoom(admin.id, room.id, guest.username);
+        await respondToRoomInvite(guest.id, roomInv.inviteId, 'accept');
+    });
+
+    it('lets owner and accepted guest change/reset bg, cleans old files, and blocks non-members', async () => {
+        const suffix = Date.now();
+        const bg1 = await makeDummyUpload(`test-bg-1-${suffix}.png`);
+        const bg2 = await makeDummyUpload(`test-bg-2-${suffix}.png`);
+        const bgBad = await makeDummyUpload(`test-bg-bad-${suffix}.png`);
+
+        expect(await fileExists(bg1)).toBe(true);
+
+        // Non-member gets 403 and their uploaded file is cleaned up
+        await expect(updateRoomBackground(outsider.id, room.id, bgBad)).rejects.toMatchObject({
+            status: 403,
+        });
+        expect(await fileExists(bgBad)).toBe(false);
+
+        // Owner sets bg1
+        const ownerRes = await updateRoomBackground(admin.id, room.id, bg1);
+        expect(ownerRes).toEqual({ roomId: room.id, bgUrl: bg1 });
+        expect((await listUserRooms(admin.id)).find((r) => r.id === room.id).bgUrl).toBe(bg1);
+
+        // Accepted guest replaces bg1 -> bg2 (bg1 deleted off disk)
+        const guestRes = await updateRoomBackground(guest.id, room.id, bg2);
+        expect(guestRes).toEqual({ roomId: room.id, bgUrl: bg2 });
+        expect(await fileExists(bg1)).toBe(false);
+        expect(await fileExists(bg2)).toBe(true);
+
+        // Guest resets background -> null (bg2 deleted off disk)
+        const resetRes = await clearRoomBackground(guest.id, room.id);
+        expect(resetRes).toEqual({ roomId: room.id, bgUrl: null });
+        expect(await fileExists(bg2)).toBe(false);
+        expect((await listUserRooms(guest.id)).find((r) => r.id === room.id).bgUrl).toBeNull();
+    });
+
+    it('stores chat image messages and unlinks the image file on soft-delete', async () => {
+        const suffix = Date.now();
+        const imgUrl = await makeDummyUpload(`test-chat-del-${suffix}.png`);
+
+        const msg = await createRoomMessage(guest.id, room.id, {
+            content: 'check this out',
+            imageUrl: imgUrl,
+        });
+        expect(msg.imageUrl).toBe(imgUrl);
+
+        const history = await getRoomMessages(admin.id, room.id);
+        expect(history.some((m) => m.id === msg.id && m.imageUrl === imgUrl)).toBe(true);
+        expect(await fileExists(imgUrl)).toBe(true);
+
+        await softDeleteMessage(guest.id, msg.id);
+        expect(await fileExists(imgUrl)).toBe(false);
+
+        const row = await db('messages').where({ id: msg.id }).first();
+        expect(row.image_url).toBeNull();
+        expect(row.deleted_at).not.toBeNull();
+    });
+
+    it('purges both room bg_url and remaining message image_url files before deleting a room', async () => {
+        const suffix = Date.now();
+        const finalBg = await makeDummyUpload(`test-purge-bg-${suffix}.png`);
+        const finalChatImg = await makeDummyUpload(`test-purge-msg-${suffix}.png`);
+
+        await updateRoomBackground(admin.id, room.id, finalBg);
+        await createRoomMessage(admin.id, room.id, { imageUrl: finalChatImg });
+
+        expect(await fileExists(finalBg)).toBe(true);
+        expect(await fileExists(finalChatImg)).toBe(true);
+
+        await deleteRoom(admin.id, room.id);
+        await purgeDeletedRoomNow(room.id);
+
+        expect(await fileExists(finalBg)).toBe(false);
+        expect(await fileExists(finalChatImg)).toBe(false);
+        expect(await db('rooms').where({ id: room.id }).first()).toBeUndefined();
+    });
+});

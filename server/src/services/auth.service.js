@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
 import db from '../db/index.js';
 
 function sanitizeUser(user) {
@@ -21,13 +22,21 @@ export async function registerUser({ email, username, password, inviteCode }) {
         throw err;
     }
 
-    if (invite.used_by !== null) {
-        const err = new Error('Invite code has already been used');
+    if (invite.is_revoked) {
+        const err = new Error('Invite code has been revoked');
         err.status = 400;
         throw err;
     }
 
-    if (new Date(invite.expires_at) < new Date()) {
+    const usedUpSingle = invite.max_uses === 1 && invite.used_by !== null;
+    const usedUpCount = invite.max_uses !== null && invite.use_count >= invite.max_uses;
+    if (usedUpSingle || usedUpCount) {
+        const err = new Error('Invite code has reached its usage limit');
+        err.status = 400;
+        throw err;
+    }
+
+    if (!invite.never_expires && new Date(invite.expires_at) < new Date()) {
         const err = new Error('Invite code has expired');
         err.status = 400;
         throw err;
@@ -66,7 +75,10 @@ export async function registerUser({ email, username, password, inviteCode }) {
     // Mark the invite code = used(newUser)
     await db('invite_codes')
         .where({ id: invite.id })
-        .update({ used_by: userId });
+        .update({
+            used_by: userId,
+            use_count: (invite.use_count || 0) + 1,
+        });
 
     const newUser = await db('users').where({ id: userId }).first();
     return sanitizeUser(newUser);
@@ -104,4 +116,39 @@ export async function getUserById(id) {
 
 export async function getLoginAttempts() {
     return db('login_attempts').orderBy('created_at', 'desc').limit(50)
+}
+
+
+
+export async function resetPasswordWithCode({ email, code, newPassword }) {
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
+        const err = new Error('New password must be at least 8 characters');
+        err.status = 400;
+        throw err;
+    }
+    function invalidResetError() {
+        const err = new Error('Invalid or expired reset code');
+        err.status = 400;
+        return err;
+    }
+
+    const normalizedEmail = email.trim();
+    const normalizedCode = code.trim().toUpperCase();
+    const tokenHash = crypto.createHash('sha256').update(normalizedCode).digest('hex');
+
+    const user = await db('users').where({ email: normalizedEmail }).first();
+    if (!user) throw invalidResetError();
+
+    const tokenRow = await db('password_reset_tokens')
+        .where({ user_id: user.id, token_hash: tokenHash })
+        .whereNull('used_at')
+        .first();
+
+    if (!tokenRow || new Date(tokenRow.expires_at) < new Date()) throw invalidResetError();
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await db('users').where({ id: user.id }).update({ password_hash: passwordHash });
+    await db('password_reset_tokens').where({ id: tokenRow.id }).update({ used_at: new Date().toISOString() });
+
+    return sanitizeUser(user);
 }

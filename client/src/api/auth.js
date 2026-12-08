@@ -1,4 +1,4 @@
-async function handleResponse(res) {
+export async function handleResponse(res) {
     const data = await res.json();
     if (!res.ok) {
         throw new Error(data.error || `Request failed: ${res.status}`);
@@ -48,5 +48,14 @@ export async function getLoginAttempts() {
     const res = await fetch('/api/auth/login-attempts');
     return handleResponse(res)
 
+}
+
+export async function resetPassword({ email, code, newPassword }) {
+    const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code, newPassword })
+    });
+    return handleResponse(res);
 }
 

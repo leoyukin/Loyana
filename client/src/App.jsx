@@ -31,7 +31,7 @@ function App() {
     return (
       <div className="page-center">
         <div className="hub-badge">
-          [booting layana-hub
+          [booting loyana-hub
           <span className="wave-dot">.</span>
           <span className="wave-dot">.</span>
           <span className="wave-dot">.</span>]

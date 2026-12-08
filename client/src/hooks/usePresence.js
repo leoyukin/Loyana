@@ -9,9 +9,7 @@ export default function usePresence() {
         let lastActivity = Date.now();
         let current = 'online';
         function computeStatus() {
-            const hidden = document.visibilityState === 'hidden';
-            const idle = Date.now() - lastActivity > IDLE_AFTER_MS;
-            return hidden || idle ? 'away' : 'online';
+            return Date.now() - lastActivity > IDLE_AFTER_MS ? 'away' : 'online';
         }
         function beat() {
             current = computeStatus();
@@ -22,14 +20,17 @@ export default function usePresence() {
             lastActivity = Date.now();
             if (current !== 'online') beat();
         }
+        function onVisibilityChange() {
+            if (document.visibilityState === 'visible') onActivity();
+        }
         sendHeartbeat(true).catch(() => { });
         const interval = setInterval(beat, HEARTBEAT_MS);
         ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
-        document.addEventListener('visibilitychange', beat);
+        document.addEventListener('visibilitychange', onVisibilityChange);
         return () => {
             clearInterval(interval);
             ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onActivity));
-            document.removeEventListener('visibilitychange', beat);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
         };
     }, []);
     return status;

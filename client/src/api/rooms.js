@@ -92,3 +92,66 @@ export async function deleteSticker(stickerId) {
     return handleResponse(res);
 
 }
+
+export async function uploadRoomBackground(roomId, file) {
+    const formData = new FormData();
+    formData.append('background', file);
+    const res = await fetch(`/api/rooms/${roomId}/background`, {
+        method: 'PATCH',
+        body: formData,
+    });
+    return handleResponse(res);
+
+}
+
+export async function resetRoomBackground(roomId) {
+    const res = await fetch(`/api/rooms/${roomId}/background`, {
+        method: 'DELETE',
+    });
+    return handleResponse(res);
+
+}
+
+export async function uploadChatImage(roomId, file, content = '') {
+    const formData = new FormData();
+    formData.append('image', file);
+    if (content) {
+        formData.append('content', content);
+    }
+    const res = await fetch(`/api/rooms/${roomId}/images`, {
+        method: 'POST',
+        body: formData,
+    });
+    return handleResponse(res);
+
+}
+
+export async function resetRoomStreamKey(roomId) {
+    const res = await fetch(`/api/rooms/${roomId}/stream-key/reset`, {
+        method: 'POST',
+    })
+    return handleResponse(res);
+}
+
+export async function uploadRoomMusicFile(roomId, file) {
+    const formData = new FormData()
+    formData.append('music', file);
+    const res = await fetch(`/api/rooms/${roomId}/music/upload`, {
+        method: 'POST',
+        body: formData
+    });
+
+    return handleResponse(res);
+
+}
+
+export async function queueRoomMusicUrl(roomId, url) {
+    const res = await fetch(`/api/rooms/${roomId}/music/link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+    });
+
+    return handleResponse(res);
+
+}

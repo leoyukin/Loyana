@@ -5,8 +5,12 @@ import { getUserById } from "../services/auth.service.js";
 import { getStatus } from "../services/presence.service.js";
 import * as roomService from '../services/room.service.js';
 import { startNeko, stopNeko, getNekoSession } from '../services/neko.service.js';
+import { serializeJukebox, applyJukeboxAction, clearRoomJukebox } from "../services/music.service.js";
+import * as dmService from '../services/dm.service.js';
+
 
 const liveRooms = new Map();
+let ioInstance = null;
 
 function getOrCreateLiveRoom(roomId) {
     if (!liveRooms.has(roomId)) {
@@ -14,6 +18,7 @@ function getOrCreateLiveRoom(roomId) {
             mode: 'idle',
             controllerId: null,
             users: new Map(),
+            obsStreamer: null,
         });
     }
     return liveRooms.get(roomId);
@@ -30,6 +35,7 @@ function serializeRoomState(roomId) {
         mode: state.mode,
         controllerId: state.controllerId,
         activeUsers,
+        obsStreamer: state.obsStreamer,
     };
 }
 
@@ -49,6 +55,7 @@ export function initSocketServer(httpServer) {
         },
     });
 
+    ioInstance = io;
     io.engine.use(sessionMiddleware);
 
     io.on('connection', async (socket) => {
@@ -67,6 +74,7 @@ export function initSocketServer(httpServer) {
         const profile = await getProfileByUsername(user.username);
         let currentRoomId = null;
 
+        socket.join(`user:${user.id}`);
         socket.emit('rooms:counts', getAllActiveCounts());
 
         function leaveCurrentRoom() {
@@ -92,10 +100,13 @@ export function initSocketServer(httpServer) {
                     }
                 }
                 if (state.users.size === 0) {
+                    clearRoomJukebox(roomId).catch(() => { })
                     if (state.mode === 'neko') {
                         stopNeko(roomId).catch((err) => console.error('stopNeko failed:', err));
                     }
-                    state.mode = 'idle';
+                    if (state.mode !== 'obs') {
+                        state.mode = 'idle';
+                    }
                     state.controllerId = null;
                 }
                 io.to(`room:${roomId}`).emit('room:state', serializeRoomState(roomId));
@@ -123,13 +134,14 @@ export function initSocketServer(httpServer) {
                     bio: profile?.bio || '',
                     avatarUrl: profile?.avatarUrl || null,
                     bannerUrl: profile?.bannerUrl || null,
-                    activity: 'in lounge',
+                    activity: state.mode === 'obs' ? (state.obsStreamer?.userId === user.id ? 'obs streaming' : 'watching stream') : 'in lounge',
                     streaming: false,
                 });
                 const otherIds = Array.from(state.users.keys()).filter((id) => id !== user.id);
                 socket.emit('voice:peers', { roomId: numericRoomId, peerIds: otherIds });
 
                 io.to(`room:${numericRoomId}`).emit('room:state', serializeRoomState(numericRoomId));
+                socket.emit('music:state', serializeJukebox(numericRoomId));
                 io.emit('rooms:counts', getAllActiveCounts());
 
                 const anyoneStreaming = Array.from(state.users.values()).some(
@@ -214,8 +226,8 @@ export function initSocketServer(httpServer) {
                 socket.emit('room:error', { error: 'Only Admin and Trusted roles can start Neko' });
                 return;
             }
-            if (mode === 'neko' && state.mode === 'stream') {
-                socket.emit('room:error', { error: 'Stop active screen streams before starting Neko' });
+            if (mode === 'neko' && (state.mode === 'stream' || state.mode === 'obs')) {
+                socket.emit('room:error', { error: 'Stop active streams before starting Neko' });
                 return;
             }
             if (mode === 'neko') {
@@ -263,6 +275,10 @@ export function initSocketServer(httpServer) {
             const state = getOrCreateLiveRoom(numericRoomId);
             if (state.mode === 'neko') {
                 socket.emit('room:error', { error: 'Stop Neko before starting a screen stream' });
+                return;
+            }
+            if (state.mode === 'neko' || state.mode === 'obs') {
+                socket.emit('room:error', { error: 'Stop Neko or OBS stream before starting a screen stream' });
                 return;
             }
             const me = state.users.get(user.id);
@@ -333,9 +349,114 @@ export function initSocketServer(httpServer) {
             }
         });
 
+        socket.on('dm:send', async ({ recipientId, content, stickerUrl }) => {
+            try {
+                const targetId = Number(recipientId);
+                const savedMessage = await dmService.createDirectMessage(user.id, targetId, {
+                    content,
+                    stickerUrl,
+                });
+                emitToUsers([user.id, targetId], 'dm:message', savedMessage);
+            } catch (err) {
+                socket.emit('dm:error', { error: err.message });
+            }
+        });
+
+        socket.on('dm:delete', async ({ messageId }) => {
+            try {
+                const deleted = await dmService.softDeleteDirectMessage(user.id, Number(messageId));
+                emitToUsers([deleted.senderId, deleted.recipientId], 'dm:message_deleted', deleted);
+            } catch (err) {
+                socket.emit('dm:error', { error: err.message });
+            }
+        });
+
+        socket.on('dm:read', async ({ friendId }) => {
+            try {
+                const targetId = Number(friendId);
+                await dmService.markThreadRead(user.id, targetId);
+                emitToUsers([user.id], 'dm:thread_read', { friendId: targetId });
+            } catch {
+                // 
+            }
+        });
+
+        socket.on('music:action', async ({ roomId, ...payload }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            try {
+                const jukebox = await applyJukeboxAction(numericRoomId, payload);
+                io.to(`room:${numericRoomId}`).emit('music:state', jukebox);
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        })
+
         socket.on('disconnect', () => {
             leaveCurrentRoom();
         });
     });
     return io;
+}
+
+export function resetRoomFromNeko(roomId) {
+    const state = liveRooms.get(Number(roomId));
+    if (!state || state.mode !== 'neko') return;
+    state.mode = 'idle';
+    state.controllerId = null;
+    for (const u of state.users.values()) {
+        u.activity = 'in lounge';
+    }
+    if (ioInstance) {
+        ioInstance.to(`room:${roomId}`).emit('room:state', serializeRoomState(Number(roomId)));
+        ioInstance.to(`room:${roomId}`).emit('room:notice', {
+            message: 'Virtual browser was stopped by an admin',
+        });
+    }
+}
+
+export function emitToRoom(roomId, event, payload) {
+    if (ioInstance) {
+        ioInstance.to(`room:${Number(roomId)}`).emit(event, payload);
+    }
+}
+
+export function emitToUsers(userIds, event, payload) {
+    if (!ioInstance) return;
+    for (const id of new Set(userIds.map(Number))) {
+        ioInstance.to(`user:${id}`).emit(event, payload);
+    }
+}
+
+export function canRoomStartObs(roomId) {
+    const state = liveRooms.get(Number(roomId));
+    return !state || (state.mode !== 'neko' && state.mode !== 'stream');
+}
+
+export function setRoomObsLive(roomId, publisher) {
+    const numericId = Number(roomId);
+    const state = getOrCreateLiveRoom(numericId);
+    state.mode = 'obs';
+    state.obsStreamer = publisher;
+    state.controllerId = null;
+    for (const u of state.users.values()) {
+        u.streaming = false;
+        u.activity = u.id === publisher.userId ? 'obs streaming' : 'watching stream';
+
+    }
+    emitToRoom(numericId, 'room:state', serializeRoomState(numericId));
+    emitToRoom(numericId, 'room:notice', { message: `@${publisher.username} went live via OBS` });
+}
+
+export function clearRoomObsLive(roomId) {
+    const numericId = Number(roomId);
+    const state = liveRooms.get(numericId);
+    if (!state || state.mode !== 'obs') return;
+    state.mode = 'idle';
+    state.obsStreamer = null;
+    for (const u of state.users.values()) {
+        u.activity = 'in lounge';
+    }
+
+    emitToRoom(numericId, 'room:state', serializeRoomState(numericId));
 }

@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { login, register } from "../api/auth.js";
+import { login, register, resetPassword } from "../api/auth.js";
 
 export default function AuthWindow({ onAuthSuccess }) {
-    // Toggle for Login and register
-    const [isRegister, setIsRegister] = useState(false);
+    // 3-mode state machine: 'login' | 'register' | 'reset'
+    const [mode, setMode] = useState('login');
 
-    // Form field
+    // Form fields
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [inviteCode, setInviteCode] = useState('');
+    const [resetCode, setResetCode] = useState('');
     const [password, setPassword] = useState('');
 
     // UI states
@@ -22,27 +23,43 @@ export default function AuthWindow({ onAuthSuccess }) {
         setSubmitting(true);
 
         try {
-            const data = isRegister
-                ? await register({ email, username, password, inviteCode })
-                : await login({ email, password });
-
+            let data;
+            if (mode === 'register') {
+                data = await register({ email, username, password, inviteCode });
+            } else if (mode === 'reset') {
+                data = await resetPassword({ email, code: resetCode, newPassword: password });
+            } else {
+                data = await login({ email, password });
+            }
             onAuthSuccess(data.user);
         } catch (err) {
             setError(err.message);
         } finally {
-            setSubmitting(false)
+            setSubmitting(false);
         }
-
     }
+
+    const headerMode =
+        mode === 'register'
+            ? 'session_register'
+            : mode === 'reset'
+                ? 'password_reset'
+                : 'session_login';
+
+    const submitLabel = submitting
+        ? 'Connecting...'
+        : mode === 'register'
+            ? 'Claim Invite'
+            : mode === 'reset'
+                ? 'Reset & Enter'
+                : 'Enter Lounge';
 
     return (
         <div className="page-center">
-
             <div className="inner-window">
-
                 <div className="window-header">
                     <div className="hub-badge">
-                        [loyana // {isRegister ? 'session_register' : 'session_login'}
+                        [loyana // {headerMode}
                         <span className="wave-dot">.</span>
                         <span className="wave-dot">.</span>
                         <span className="wave-dot">.</span>]
@@ -63,7 +80,7 @@ export default function AuthWindow({ onAuthSuccess }) {
                         />
                     </div>
 
-                    {isRegister && (
+                    {mode === 'register' && (
                         <>
                             <div className="field-group">
                                 <label className="field-label">Username</label>
@@ -88,8 +105,39 @@ export default function AuthWindow({ onAuthSuccess }) {
                             </div>
                         </>
                     )}
+
+                    {mode === 'reset' && (
+                        <div className="field-group">
+                            <label className="field-label">Reset_code</label>
+                            <input
+                                type="text"
+                                className="retro-input"
+                                placeholder="RST-XXXXXX-XXXXXX"
+                                value={resetCode}
+                                onChange={(e) => setResetCode(e.target.value)}
+                                required
+                            />
+                        </div>
+                    )}
+
                     <div className="field-group">
-                        <label className="field-label">Password</label>
+                        <div className="auth-label-row">
+                            <label className="field-label">
+                                {mode === 'reset' ? 'New_password (min 8)' : 'Password'}
+                            </label>
+                            {mode === 'login' && (
+                                <button
+                                    type="button"
+                                    className="auth-forgot-link"
+                                    onClick={() => {
+                                        setMode('reset');
+                                        setError('');
+                                    }}
+                                >
+                                    forgot password?
+                                </button>
+                            )}
+                        </div>
                         <div className="password-row">
                             <input
                                 type={showPassword ? 'text' : 'password'}
@@ -112,14 +160,14 @@ export default function AuthWindow({ onAuthSuccess }) {
                             type="button"
                             className="switch-mode-btn"
                             onClick={() => {
-                                setIsRegister(!isRegister);
+                                setMode(mode === 'login' ? 'register' : 'login');
                                 setError('');
                             }}
                         >
-                            {isRegister ? 'already have an account?' : 'have an invite code?'}
+                            {mode === 'login' ? 'have an invite code?' : 'back to login'}
                         </button>
                         <button type="submit" className="enter-btn" disabled={submitting}>
-                            ▷ {submitting ? 'Connecting...' : isRegister ? 'Claim Invite' : 'Enter Lounge'}
+                            ▷ {submitLabel}
                         </button>
                     </div>
                 </form>

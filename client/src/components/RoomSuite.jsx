@@ -6,11 +6,18 @@ import {
     getStickers,
     uploadSticker,
     deleteSticker,
+    uploadRoomBackground,
+    resetRoomBackground,
+    uploadChatImage,
+    resetRoomStreamKey,
 } from '../api/rooms.js';
+import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
+import MusicCapsule from './MusicCapsule.jsx';
+import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon } from './Icons.jsx';
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -87,14 +94,41 @@ export default function RoomSuite({
     const remoteStreamer = liveState.activeUsers.find((u) => u.id !== user.id && u.streaming);
     const amIStreaming = liveState.activeUsers.some((u) => u.id === user.id && u.streaming);
     const isHoldingNeko = liveState.mode === 'neko' && liveState.controllerId === user.id;
+    const amIObsStreamer = liveState.mode === 'obs' && liveState.obsStreamer?.userId === user.id;
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [showSelfPip, setShowSelfPip] = useState(true);
     const [hidePreview, setHidePreview] = useState(false);
     const [nekoPassword, setNekoPassword] = useState(null);
+    const [roomBgUrl, setRoomBgUrl] = useState(room.bgUrl || null);
+    const [lightboxImage, setLightboxImage] = useState(null);
+    const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
+    const [showRoomSettings, setShowRoomSettings] = useState(false);
+    const [showAudioSettings, setShowAudioSettings] = useState(false);
+    const [streamingMinimized, setStreamingMinimized] = useState(false);
+    const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
+    const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
-    const { micOn, deafened, toggleMic, toggleDeafen, connection, speaking } = useVoiceChat({
+    const whipUrl = `${window.location.origin}/whip/room_${room.id}/whip`;
+    const {
+        micOn,
+        deafened,
+        toggleMic,
+        toggleDeafen,
+        connection,
+        speaking,
+        pingMs,
+        micDevices,
+        selectedMicId,
+        selectMicDevice,
+        refreshMicDevices,
+        micGain,
+        setMicGain,
+        voiceVolume,
+        setVoiceVolume,
+        micProcessing,
+        toggleMicProcessing,
+    } = useVoiceChat({
         socket,
         roomId: room.id,
         showToast,
@@ -116,8 +150,20 @@ export default function RoomSuite({
         roomId: room.id,
         showToast,
     });
+    const { obsStream, obsStats } = useWhipStream({ roomId: room.id, active: liveState.mode === 'obs' })
     const [swapStreams, setSwapStreams] = useState(false);
-    const [mediaVolume, setMediaVolume] = useState(0.8);
+    const [mediaVolume, setMediaVolumeState] = useState(() => {
+        const raw = localStorage.getItem('loyana_stream_vol');
+        if (raw === null || raw === '') return 0.8;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.8;
+    });
+
+    function updateMediaVolume(val) {
+        const clamped = Math.min(1, Math.max(0, Number(Number(val).toFixed(2))));
+        setMediaVolumeState(clamped);
+        localStorage.setItem('loyana_stream_vol', String(clamped));
+    }
     const viewportRef = useRef(null);
     useEffect(() => {
         let cancelled = false;
@@ -159,10 +205,15 @@ export default function RoomSuite({
                 setMessages((prev) =>
                     prev.map((m) =>
                         m.id === id
-                            ? { ...m, content: null, stickerUrl: null, deletedAt }
+                            ? { ...m, content: null, stickerUrl: null, imageUrl: null, deletedAt }
                             : m
                     )
                 );
+            }
+            function handleRoomBgUpdated(payload) {
+                if (Number(payload?.roomId) === Number(room.id)) {
+                    setRoomBgUrl(payload.bgUrl || null);
+                }
             }
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
@@ -170,6 +221,7 @@ export default function RoomSuite({
             socket.on('neko:ready', handleNekoReady);
             socket.on('room:error', handleRoomError);
             socket.on('chat:message_deleted', handleMessageDeleted);
+            socket.on('room:bg_updated', handleRoomBgUpdated);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
@@ -179,6 +231,7 @@ export default function RoomSuite({
                 socket.off('neko:ready', handleNekoReady);
                 socket.off('room:error', handleRoomError);
                 socket.off('chat:message_deleted', handleMessageDeleted);
+                socket.off('room:bg_updated', handleRoomBgUpdated);
             };
         }
         return () => {
@@ -225,8 +278,8 @@ export default function RoomSuite({
     }
 
     function handleToggleStream() {
-        if (liveState.mode === 'neko') {
-            showToast('Stop Neko before starting a screen stream', 'error');
+        if (liveState.mode === 'neko' || liveState.mode === 'obs') {
+            showToast('Stop Neko or active broadcast before starting screen share', 'error');
             return;
         }
         toggleScreenShare();
@@ -281,6 +334,55 @@ export default function RoomSuite({
             showToast(err.message, 'error');
         }
     }
+    async function handleBgUpload(e) {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+            const data = await uploadRoomBackground(room.id, file);
+            setRoomBgUrl(data.bgUrl);
+            showToast('Room background updated', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+
+    }
+
+    async function handleBgReset() {
+        try {
+            await resetRoomBackground(room.id);
+            setRoomBgUrl(null);
+            showToast('Restored default background', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+
+    }
+
+    async function handleResetStreamKey() {
+        try {
+            const data = await resetRoomStreamKey(room.id);
+            setMyStreamKey(data.streamKey);
+            showToast('Stream key rotated', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+
+    }
+
+    async function handleChatImageUploads(e) {
+        const file = e.target.files?.[0];
+        const caption = chatText.trim()
+        e.target.value = '';
+        if (!file) return;
+        try {
+            await uploadChatImage(room.id, file, caption);
+            if (caption) setChatText('');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+
+    }
 
     const mergedMembersMap = new Map();
     (room.members || []).forEach((m) => mergedMembersMap.set(m.id, m));
@@ -290,15 +392,18 @@ export default function RoomSuite({
     const mergedMembers = Array.from(mergedMembersMap.values());
     const memberSlots = [mergedMembers[0] || user, mergedMembers[1] || null];
     return (
-        <div className={`suite-layout`}>
+        <div
+            className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''}`}
+            style={roomBgUrl ? { '--room-bg-image': `url("${roomBgUrl}")` } : undefined}
+        >
             {mobileDrawer && (
                 <div className="suite-drawer-backdrop" onClick={() => setMobileDrawer(null)} />
             )}
             {/* LEFT COLUMN */}
             <aside className={`suite-left-col ${mobileDrawer === 'left' ? 'drawer-open' : ''}`}>
-                <div className="suite-drawer-header">
+                <div className="suite-col-header">
                     <div className="suite-brand">
-                        ● loyana // <span className="main_hub">suite</span>
+                        ● loyana // <span className="main_hub">lounge</span>
                         <LoadingDots />
                     </div>
                     <button
@@ -310,177 +415,257 @@ export default function RoomSuite({
                         ×
                     </button>
                 </div>
-                {/* Invite Someone Box */}
-                {isOwner && (
+                <div className="suite-left-body">
+                    {/* Room Invite & Settings Modal Trigger */}
                     <div className="suite-box">
-                        <form className="suite-invite-row" onSubmit={handleInviteSubmit}>
-                            <input
-                                type="text"
-                                className="retro-input suite-invite-input"
-                                placeholder="invite someone"
-                                value={inviteUsername}
-                                onChange={(e) => setInviteUsername(e.target.value)}
-                            />
-                            <button type="submit" className="icon-box-btn suite-plus-btn" title="Send Room Invite">
-                                +
-                            </button>
-                        </form>
+                        {isOwner && (
+                            <>
+                                <form className="suite-invite-row" onSubmit={handleInviteSubmit}>
+                                    <input
+                                        type="text"
+                                        className="retro-input suite-invite-input"
+                                        placeholder="invite someone"
+                                        value={inviteUsername}
+                                        onChange={(e) => setInviteUsername(e.target.value)}
+                                    />
+                                    <button type="submit" className="icon-box-btn suite-plus-btn" title="Send Room Invite">
+                                        +
+                                    </button>
+                                </form>
+                                <div className="suite-card-divider" />
+                            </>
+                        )}
                         <button
                             type="button"
-                            className="switch-mode-btn suite-delete-btn"
-                            onClick={() => setShowDeleteConfirm(true)}
+                            className="switch-mode-btn suite-settings-trigger"
+                            onClick={() => setShowRoomSettings(true)}
                         >
-                            delete room
+                            <SettingsIcon size={14} />
+                            <span>room settings</span>
                         </button>
                     </div>
-                )}
-                {/* Lounge Connection */}
-                <div className="suite-section">
-                    <div className="suite-section-title">Lounge Connection <span className="server-telemetry">· voice {connection}</span></div>
-                    <div className="suite-roster">
-                        {liveState.activeUsers.map((u) => {
-                            const uStatus = u.id === user.id ? myStatus : (u.status || 'online');
-                            const isSpeaking = u.id === user.id ? speaking.local : speaking.remote;
-                            return (
-                                <div key={u.id} className="suite-roster-card">
-                                    <div className={`suite-roster-avatar ${isSpeaking ? 'speaking' : ''}`}>
-                                        {u.avatarUrl ? (
-                                            <img src={u.avatarUrl} alt="" className="avatar-img" />
-                                        ) : (
-                                            u.username.slice(0, 2).toUpperCase()
-                                        )}
-                                        <span className={`status-dot dot-${uStatus}`} />
-                                    </div>
-                                    <div className="suite-roster-meta">
-                                        <div className="room-title suite-name-row">
-                                            <span>{u.username}</span>
-                                            {isSpeaking && (
-                                                <span className="voice-eq" title="Speaking">
-                                                    <i /><i /><i />
-                                                </span>
+                    {/* Lounge Activity & Roster Showcase */}
+                    <div className="suite-section">
+                        <div className="suite-section-title">
+                            Lounge Activity <span className="server-telemetry">· {liveState.activeUsers.length}/2 here</span>
+                        </div>
+                        <div className="suite-roster">
+                            {liveState.activeUsers.map((u) => {
+                                const uStatus = u.id === user.id ? myStatus : (u.status || 'online');
+                                const isSpeaking = u.id === user.id ? speaking.local : speaking.remote;
+                                return (
+                                    <div key={u.id} className="suite-roster-card">
+                                        <div className={`suite-roster-avatar ${isSpeaking ? 'speaking' : ''}`}>
+                                            {u.avatarUrl ? (
+                                                <img src={u.avatarUrl} alt="" className="avatar-img" />
+                                            ) : (
+                                                u.username.slice(0, 2).toUpperCase()
                                             )}
+                                            <span className={`status-dot dot-${uStatus}`} />
                                         </div>
-                                        <div className="server-telemetry">{u.activity}</div>
+                                        <div className="suite-roster-meta">
+                                            <div className="room-title suite-name-row">
+                                                <span>{u.username}</span>
+                                                {isSpeaking && (
+                                                    <span className="voice-eq" title="Speaking">
+                                                        <i /><i /><i />
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="server-telemetry">{u.activity}</div>
+                                        </div>
+                                        {liveState.mode === 'neko' && liveState.controllerId === u.id && (
+                                            <span className="role-pill role-pill-online suite-ctrl-pill">CTRL</span>
+                                        )}
+                                        {liveState.mode === 'obs' && liveState.obsStreamer?.userId === u.id && (
+                                            <span className="role-pill role-pill-online suite-ctrl-pill">LIVE</span>
+                                        )}
                                     </div>
-                                    {liveState.mode === 'neko' && liveState.controllerId === u.id && (
-                                        <span className="role-pill role-pill-online suite-ctrl-pill">CTRL</span>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-                {/* Lounge Channels */}
-                <div className="suite-section">
-                    <div className="suite-section-title">Lounge Channels</div>
-                    <button
-                        type="button"
-                        disabled={!canUseNeko}
-                        className={`switch-mode-btn suite-channel-btn ${liveState.mode === 'neko' ? 'icon-box-btn-active' : ''}`}
-                        onClick={() => handleSetMode('neko')}
-                        title={canUseNeko ? 'Start or stop shared virtual browser' : 'Admin & Trusted only'}
-                    >
-                        {liveState.mode === 'neko' ? 'stop neko' : 'start neko'}
-                    </button>
-                    <button
-                        type="button"
-                        className={`switch-mode-btn suite-channel-btn ${amIStreaming ? 'icon-box-btn-active' : ''}`}
-                        onClick={handleToggleStream}
-                    >
-                        {amIStreaming ? 'stop streaming' : 'start streaming'}
-                    </button>
-                </div>
-                {localStream && (
-                    <div className="suite-box">
-                        <div className="suite-section-title">Currently streaming:</div>
-                        <div className="suite-stream-label-text" title={streamLabel}>
-                            {streamLabel}
+                                );
+                            })}
                         </div>
-                        <div className="suite-fps-group">
-                            {[15, 30, 60].map((val) => (
+                    </div>
+                    {localStream && (
+                        <div className="suite-box">
+                            <div className="suite-section-title">Currently streaming:</div>
+                            <div className="suite-stream-label-text" title={streamLabel}>
+                                {streamLabel}
+                            </div>
+                            <div className="suite-fps-group">
+                                {[15, 30, 60].map((val) => (
+                                    <button
+                                        key={val}
+                                        type="button"
+                                        className={`switch-mode-btn suite-fps-btn ${fps === val ? 'icon-box-btn-active' : ''}`}
+                                        onClick={() => changeFps(val)}
+                                    >
+                                        {val}fps
+                                    </button>
+                                ))}
+                            </div>
+                            <button
+                                type="button"
+                                className="switch-mode-btn suite-channel-btn"
+                                onClick={changeStreamSource}
+                            >
+                                change stream
+                            </button>
+
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-channel-btn ${streamLowPower ? 'icon-box-btn-active' : ''}`}
+                                onClick={toggleStreamLowPower}
+                            >
+                                {streamLowPower ? 'low power: on' : 'low power mode'}
+                            </button>
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => setHidePreview((prev) => !prev)}
+                            >
+                                {hidePreview ? 'show preview' : 'hide preview'}
+                            </button>
+                        </div>
+                    )}
+                    {amIObsStreamer && (
+                        <div className="suite-box">
+                            <div className="suite-section-title">External stream live:</div>
+                            <div className="suite-stream-label-text">@{user.username} (WHIP)</div>
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => setHidePreview((prev) => !prev)}
+                            >
+                                {hidePreview ? 'show preview' : 'hide preview'}
+                            </button>
+                        </div>
+                    )}
+
+                    {(remoteStream || remoteStreamer || (liveState.mode === 'obs' && !amIObsStreamer)) && (
+                        <div className="suite-box">
+                            <div className="suite-section-title">Currently watching:</div>
+                            <div className="suite-stream-label-text" title={liveState.mode === 'obs' ? `${liveState.obsStreamer?.username || 'partner'} (live)` : (remoteStreamer?.streamLabel || remoteStreamer?.username)}>
+                                {liveState.mode === 'obs' ? `${liveState.obsStreamer?.username || 'partner'} (live)` : (remoteStreamer?.streamLabel || remoteStreamer?.username || 'stream')}
+                            </div>
+                            <label className="suite-vol-control">
+                                <span>vol {Math.round(mediaVolume * 100)}%</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={mediaVolume}
+                                    onChange={(e) => updateMediaVolume(Number(e.target.value))}
+                                />
+                            </label>
+                        </div>
+                    )}
+                </div>
+                <div className="suite-left-bottom">
+                    {/* Collapsible Lounge Streaming Card */}
+                    <div className="suite-box suite-launch-card">
+                        <div className="suite-collapse-header">
+                            <span className="suite-collapse-title">
+                                Lounge Streaming
+                                {(amIStreaming || liveState.mode === 'neko' || amIObsStreamer) && (
+                                    <span className="role-pill role-pill-online suite-ctrl-pill">LIVE</span>
+                                )}
+                            </span>
+                            <button
+                                type="button"
+                                className="macos-min-btn"
+                                onClick={() => setStreamingMinimized((prev) => !prev)}
+                                title={streamingMinimized ? 'Expand Lounge Streaming' : 'Minimize Lounge Streaming'}
+                            >
+                                {streamingMinimized ? '+' : '−'}
+                            </button>
+                        </div>
+                        {!streamingMinimized && (
+                            <>
                                 <button
-                                    key={val}
                                     type="button"
-                                    className={`switch-mode-btn suite-fps-btn ${fps === val ? 'icon-box-btn-active' : ''}`}
-                                    onClick={() => changeFps(val)}
+                                    className={`switch-mode-btn suite-channel-btn ${amIStreaming ? 'icon-box-btn-active' : ''}`}
+                                    onClick={handleToggleStream}
                                 >
-                                    {val}fps
+                                    {amIStreaming ? 'stop streaming' : 'start streaming'}
                                 </button>
-                            ))}
-                        </div>
-                        <button
-                            type="button"
-                            className="switch-mode-btn suite-channel-btn"
-                            onClick={changeStreamSource}
-                        >
-                            change stream
-                        </button>
-
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-channel-btn ${streamLowPower ? 'icon-box-btn-active' : ''}`}
-                            onClick={toggleStreamLowPower}
-                        >
-                            {streamLowPower ? 'low power: on' : 'low power mode'}
-                        </button>
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => setHidePreview((prev) => !prev)}
-                        >
-                            {hidePreview ? 'show preview' : 'hide preview'}
-                        </button>
+                                <button
+                                    type="button"
+                                    disabled={!canUseNeko}
+                                    className={`switch-mode-btn suite-channel-btn ${liveState.mode === 'neko' ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => handleSetMode('neko')}
+                                    title={canUseNeko ? 'Start or stop shared virtual browser' : 'Admin & Trusted only'}
+                                >
+                                    {liveState.mode === 'neko' ? 'stop neko' : 'start neko'}
+                                </button>
+                                {liveState.mode === 'neko' && (
+                                    <button
+                                        type="button"
+                                        className={`switch-mode-btn suite-channel-btn ${isHoldingNeko ? 'icon-box-btn-active' : ''}`}
+                                        onClick={handleTakeControl}
+                                    >
+                                        {isHoldingNeko ? 'holding browser ctrl' : 'take browser ctrl'}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-channel-btn ${showStreamKeyModal || amIObsStreamer ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setShowStreamKeyModal(true)}
+                                >
+                                    {amIObsStreamer ? 'stream key (live)' : 'stream key'}
+                                </button>
+                            </>
+                        )}
                     </div>
-                )}
-
-                {(remoteStream || remoteStreamer) && (
-                    <div className="suite-box">
-                        <div className="suite-section-title">Currently watching:</div>
-                        <div className="suite-stream-label-text" title={remoteStreamer?.streamLabel || remoteStreamer?.username}>
-                            {remoteStreamer?.streamLabel || remoteStreamer?.username || 'stream'}
+                    <MusicCapsule
+                        roomId={room.id}
+                        socket={socket}
+                        deafened={deafened}
+                        showToast={showToast}
+                    />
+                    {/* Bottom Hardware + Live Latency Bar */}
+                    <div className="suite-dock-card">
+                        <div className="suite-dock-telemetry">
+                            <span className={`suite-rtc-status rtc-${connection}`}>
+                                ● {connection === 'connected' ? 'rtc connected' : connection === 'connecting' ? 'connecting...' : 'voice standby'}
+                            </span>
+                            <span
+                                className={`suite-ms-pill ${pingMs !== null ? (pingMs <= 80 ? 'ms-good' : pingMs <= 160 ? 'ms-warn' : 'ms-bad') : ''}`}
+                                title="WebRTC peer round-trip latency"
+                            >
+                                {pingMs !== null ? `${pingMs} ms` : '-- ms'}
+                            </span>
                         </div>
-                        <label className="suite-vol-control">
-                            <span>vol {Math.round(mediaVolume * 100)}%</span>
-                            <input
-                                type="range"
-                                min="0"
-                                max="1"
-                                step="0.05"
-                                value={mediaVolume}
-                                onChange={(e) => setMediaVolume(Number(e.target.value))}
-                            />
-                        </label>
-                    </div>
-                )}
-                {/* Bottom Hardware */}
-                <div className="suite-dock-card">
-                    <div className="suite-dock">
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-dock-btn ${micOn ? 'icon-box-btn-active' : ''}`}
-                            onClick={toggleMic}
-                        >
-                            <MicIcon />
-                            <span>{micOn ? 'mic on' : 'mic off'}</span>
-                        </button>
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-dock-btn ${deafened ? 'toast-error' : ''}`}
-                            onClick={toggleDeafen}
-                        >
-                            <HeadphonesIcon />
-                            <span>{deafened ? 'deafened' : 'audio'}</span>
-                        </button>
-                        <button
-                            type="button"
-                            className={`switch-mode-btn suite-dock-btn ${isHoldingNeko ? 'icon-box-btn-active' : ''}`}
-                            disabled={liveState.mode !== 'neko'}
-                            onClick={handleTakeControl}
-                            title={liveState.mode !== 'neko' ? 'Only available during Neko browser mode' : 'Take control'}
-                        >
-                            <MouseIcon />
-                            <span>{isHoldingNeko ? 'holding' : 'req ctrl'}</span>
-                        </button>
+                        <div className="suite-dock">
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-dock-btn ${micOn ? 'icon-box-btn-active' : ''}`}
+                                onClick={toggleMic}
+                            >
+                                <MicIcon />
+                                <span>{micOn ? 'mic on' : 'mic off'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-dock-btn ${deafened ? 'toast-error' : ''}`}
+                                onClick={toggleDeafen}
+                            >
+                                <HeadphonesIcon />
+                                <span>{deafened ? 'deafened' : 'audio'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                className={`switch-mode-btn suite-dock-btn ${showAudioSettings ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => {
+                                    refreshMicDevices();
+                                    setShowAudioSettings(true);
+                                }}
+                                title="Mic & Audio Settings"
+                            >
+                                <SettingsIcon size={15} />
+                                <span>settings</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </aside>
@@ -496,23 +681,31 @@ export default function RoomSuite({
                         >
                             <MenuIcon />
                         </button>
-                        <span className="hub-badge">{room.name}</span>
+                        <span className="hub-badge">
+                            <span className="suite-room-hash">#</span>
+                            {room.name}
+                        </span>
                         <span className="role-pill">
-                            {streamStats?.width
-                                ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
-                                : liveState.mode === 'neko'
-                                    ? '1080 60 neko'
-                                    : '1080 60 web'}
+                            {obsStats?.width
+                                ? `${obsStats.width >= 1800 ? '1080p' : obsStats.width >= 1200 ? '720p' : `${obsStats.height}p`} ${obsStats.fps}fps live`
+                                : streamStats?.width
+                                    ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
+                                    : liveState.mode === 'obs'
+                                        ? '1080p live'
+                                        : liveState.mode === 'neko'
+                                            ? '1080p 60 neko'
+                                            : '1080p'}
                         </span>
                     </div>
                     <div className="suite-stage-titles">
                         <button
                             type="button"
-                            className="icon-box-btn"
+                            className="icon-box-btn suite-home-btn"
                             onClick={onLeaveRoom}
-                            title="Click to go home"
+                            title="Return to Main Hub"
                         >
-                            <TvIcon />
+                            <TvIcon size={16} />
+                            <span>home</span>
                         </button>
                         <button
                             type="button"
@@ -524,157 +717,189 @@ export default function RoomSuite({
                         </button>
                     </div>
                 </div>
-                {/* Main Browser / Stream Viewport */}
-                <div
-                    ref={viewportRef}
-                    className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}
-                >
-                    <button
-                        type="button"
-                        className="role-pill clickable suite-fullscreen-btn"
-                        onClick={toggleFullscreen}
-                        title="Toggle Fullscreen"
+                <div className="suite-stage-body">
+                    {/* Main Browser / Stream Viewport */}
+                    <div
+                        ref={viewportRef}
+                        className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''}`}
                     >
-                        <MaximizeIcon />
-                    </button>
-                    {liveState.mode === 'idle' && (
-                        <div className="suite-standby">
-                            <div className="hub-badge">no activity</div>
-                            <p className="server-telemetry">
-                                start neko or start streaming from the left panel
-                            </p>
-                        </div>
-                    )}
-
-                    {liveState.mode === 'neko' && (
-                        nekoPassword ? (
-                            <iframe
-                                src={`/neko/?usr=${encodeURIComponent(user.username)}&pwd=${encodeURIComponent(nekoPassword)}&embed=1`}
-                                title="Neko Virtual Browser"
-                                className="neko-iframe"
-                                allow="autoplay; fullscreen; clipboard-read; clipboard-write"
-                                allowFullScreen
-                            />
-                        ) : (
+                        {liveState.mode === 'neko' && (
+                            <button
+                                type="button"
+                                className={`role-pill clickable suite-neko-ctrl-pill ${isHoldingNeko ? 'role-pill-online' : ''}`}
+                                onClick={handleTakeControl}
+                                title="Take Neko browser keyboard & mouse control"
+                            >
+                                <MouseIcon size={13} />
+                                <span>{isHoldingNeko ? 'holding ctrl' : 'take ctrl'}</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="role-pill clickable suite-fullscreen-btn"
+                            onClick={toggleFullscreen}
+                            title="Toggle Fullscreen"
+                        >
+                            <MaximizeIcon />
+                        </button>
+                        {liveState.mode === 'idle' && (
                             <div className="suite-standby">
-                                <div className="hub-badge">
-                                    starting neko <LoadingDots />
-                                </div>
+                                <div className="hub-badge">no activity</div>
                                 <p className="server-telemetry">
-                                    booting virtual browser container...
+                                    start neko or start streaming from the left panel
                                 </p>
                             </div>
-                        )
-                    )}
-                    {liveState.mode === 'stream' && (
-                        <div className="suite-stream-stage">
-                            {remoteStream && (!localStream || !swapStreams) ? (
-                                <StreamVideo
-                                    stream={remoteStream}
-                                    muted={deafened}
-                                    className="suite-stream-video"
-                                    volume={mediaVolume}
+                        )}
+
+                        {liveState.mode === 'neko' && (
+                            nekoPassword ? (
+                                <iframe
+                                    src={`/neko/?usr=${encodeURIComponent(user.username)}&pwd=${encodeURIComponent(nekoPassword)}&embed=1`}
+                                    title="Neko Virtual Browser"
+                                    className="neko-iframe"
+                                    allow="autoplay; fullscreen; clipboard-read; clipboard-write"
+                                    allowFullScreen
                                 />
-                            ) : localStream ? (
-                                hidePreview ? (
+                            ) : (
+                                <div className="suite-standby">
+                                    <div className="hub-badge">
+                                        starting neko <LoadingDots />
+                                    </div>
+                                    <p className="server-telemetry">
+                                        booting virtual browser container...
+                                    </p>
+                                </div>
+                            )
+                        )}
+                        {liveState.mode === 'obs' && (
+                            <div className="suite-stream-stage">
+                                {amIObsStreamer && hidePreview ? (
                                     <div className="suite-standby">
                                         <div className="hub-badge">saving power</div>
                                         <p className="server-telemetry">
-                                            preview hidden — streaming {streamLabel}
+                                            preview hidden — external broadcast live
                                         </p>
                                     </div>
-                                ) : (
+                                ) : obsStream ? (
                                     <StreamVideo
-                                        stream={localStream}
-                                        muted
+                                        stream={obsStream}
+                                        muted={amIObsStreamer || deafened}
                                         className="suite-stream-video"
                                         volume={mediaVolume}
                                     />
-                                )
-                            ) : (
-                                <div className="suite-standby">
-                                    <div className="hub-badge">connecting stream...</div>
-                                    <p className="server-telemetry">
-                                        {liveState.activeUsers
-                                            .filter((u) => u.streaming)
-                                            .map((u) => u.username)
-                                            .join(' & ') || 'waiting for video track'}
-                                    </p>
-                                </div>
-                            )}
-                            {/* Bottom-Right */}
-                            {localStream && (
-
-                                <div className="suite-pip-tray">
-                                    <button
-                                        type="button"
-                                        className="role-pill clickable suite-pip-eye"
-                                        onClick={() => setShowSelfPip((prev) => !prev)}
-                                        title="Toggle your stream preview"
-                                    >
-                                        {showSelfPip ? '👁 hide' : '👁 show'}
-                                    </button>
-                                    {showSelfPip && (
+                                ) : (
+                                    <div className="suite-standby">
+                                        <div className="hub-badge">
+                                            connecting stream <LoadingDots />
+                                        </div>
+                                        <p className="server-telemetry">
+                                            {liveState.obsStreamer?.username
+                                                ? `@${liveState.obsStreamer.username} · negotiating whep stream`
+                                                : 'negotiating whep stream'}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {liveState.mode === 'stream' && (
+                            <div className="suite-stream-stage">
+                                {remoteStream && (!localStream || !swapStreams) ? (
+                                    <StreamVideo
+                                        stream={remoteStream}
+                                        muted={deafened}
+                                        className="suite-stream-video"
+                                        volume={mediaVolume}
+                                    />
+                                ) : localStream ? (
+                                    hidePreview ? (
+                                        <div className="suite-standby">
+                                            <div className="hub-badge">saving power</div>
+                                            <p className="server-telemetry">
+                                                preview hidden — streaming {streamLabel}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <StreamVideo
+                                            stream={localStream}
+                                            muted
+                                            className="suite-stream-video"
+                                            volume={mediaVolume}
+                                        />
+                                    )
+                                ) : (
+                                    <div className="suite-standby">
+                                        <div className="hub-badge">connecting stream...</div>
+                                        <p className="server-telemetry">
+                                            {liveState.activeUsers
+                                                .filter((u) => u.streaming)
+                                                .map((u) => u.username)
+                                                .join(' & ') || 'waiting for video track'}
+                                        </p>
+                                    </div>
+                                )}
+                                {/* Bottom-Right PiP: Only appears when BOTH users are streaming */}
+                                {localStream && remoteStream && (swapStreams || !hidePreview) && (
+                                    <div className="suite-pip-tray">
                                         <div
-                                            className={`suite-pip-box ${remoteStream ? 'clickable' : ''}`}
-                                            onClick={() => remoteStream && setSwapStreams((s) => !s)}
-                                            title={remoteStream ? 'Click to swap main stage & PiP' : 'Your active stream'}
+                                            className="suite-pip-box clickable"
+                                            onClick={() => setSwapStreams((s) => !s)}
+                                            title="Click to swap main stage & PiP"
                                         >
                                             <StreamVideo
-                                                stream={swapStreams && remoteStream ? remoteStream : localStream}
-                                                muted={!(swapStreams && remoteStream) || deafened}
+                                                stream={swapStreams ? remoteStream : localStream}
+                                                muted={!swapStreams || deafened}
                                                 className="suite-pip-video"
                                                 volume={mediaVolume}
                                             />
                                             <span className="suite-pip-label">
-                                                {swapStreams && remoteStream ? 'their stream' : 'your stream'}
+                                                {swapStreams ? 'their stream' : 'your stream'}
                                             </span>
                                         </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-                {/* Bottom 2 PFP */}
-                <div className="suite-pfp-row">
-                    {memberSlots.map((member, idx) => {
-                        const activeMember = member && liveState.activeUsers.find((u) => u.id === member.id);
-                        const isPresent = Boolean(activeMember);
-                        const memberStatus = !member
-                            ? 'offline'
-                            : member.id === user.id
-                                ? myStatus
-                                : activeMember?.status || (isPresent ? 'online' : 'offline');
-                        const isBreathing = isPresent && (memberStatus === 'away' || liveState.mode === 'idle');
-                        return (
-                            <button
-                                key={member ? member.id : `empty-${idx}`}
-                                type="button"
-                                disabled={!member}
-                                className={`avatar-circle suite-stage-pfp ${isPresent ? `ring ring-${memberStatus}` : 'suite-pfp-offline'
-                                    } ${isBreathing ? 'pfp-breathing' : ''}`}
-                                onClick={() => member && onOpenProfile(member)}
-                                title={member ? `@${member.username} (${memberStatus})` : 'Invite a friend to fill slot 2'}
-                            >
-                                {member ? (
-                                    member.avatarUrl ? (
-                                        <img src={member.avatarUrl} alt="" className="avatar-img" />
-                                    ) : (
-                                        member.username.slice(0, 2).toUpperCase()
-                                    )
-                                ) : (
-                                    '?'
+                                    </div>
                                 )}
-                            </button>
-                        );
-                    })}
+                            </div>
+                        )}
+                    </div>
+                    {/* Bottom 2 PFP */}
+                    <div className="suite-pfp-row">
+                        {memberSlots.map((member, idx) => {
+                            const activeMember = member && liveState.activeUsers.find((u) => u.id === member.id);
+                            const isPresent = Boolean(activeMember);
+                            const memberStatus = !member
+                                ? 'offline'
+                                : member.id === user.id
+                                    ? myStatus
+                                    : activeMember?.status || (isPresent ? 'online' : 'offline');
+                            const isBreathing = isPresent && memberStatus === 'away';
+                            return (
+                                <button
+                                    key={member ? member.id : `empty-${idx}`}
+                                    type="button"
+                                    disabled={!member}
+                                    className={`avatar-circle suite-stage-pfp ${isPresent ? `ring ring-${memberStatus}` : 'suite-pfp-offline'
+                                        } ${isBreathing ? 'pfp-breathing' : ''}`}
+                                    onClick={() => member && onOpenProfile(member)}
+                                    title={member ? `@${member.username} (${memberStatus})` : 'Invite a friend to fill slot 2'}
+                                >
+                                    {member ? (
+                                        member.avatarUrl ? (
+                                            <img src={member.avatarUrl} alt="" className="avatar-img" />
+                                        ) : (
+                                            member.username.slice(0, 2).toUpperCase()
+                                        )
+                                    ) : (
+                                        '?'
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             </main>
             {/* RIGHT COLUMN */}
             <aside className={`suite-right-col ${mobileDrawer === 'right' ? 'drawer-open' : ''}`}>
-                <div className="suite-chat-header">
-                    <span className="hub-badge">messages</span>
+                <div className="suite-col-header suite-chat-header">
+                    <span className="hub-badge">Messages</span>
                     <button
                         type="button"
                         className="icon-box-btn suite-mobile-btn suite-close-btn"
@@ -691,7 +916,7 @@ export default function RoomSuite({
                         const showDivider = dateLabel !== prevLabel;
                         const isMine = msg.senderId === user.id;
                         const isGhost = Boolean(msg.deletedAt);
-                        const isStickerOnly = Boolean(msg.stickerUrl && !msg.content);
+                        const isMediaOnly = Boolean((msg.stickerUrl || msg.imageUrl) && !msg.content);
                         return (
                             <div key={msg.id}>
                                 {showDivider && (
@@ -720,7 +945,7 @@ export default function RoomSuite({
                                         </div>
                                     ) : (
                                         <div
-                                            className={`${isStickerOnly ? 'suite-msg-bubble-sticker' : 'suite-msg-bubble'} suite-msg-wrap`}
+                                            className={`${isMediaOnly ? 'suite-msg-bubble-media' : 'suite-msg-bubble'} suite-msg-wrap`}
                                         >
                                             {isMine && deleteMode && (
                                                 <button
@@ -733,9 +958,26 @@ export default function RoomSuite({
                                                 </button>
                                             )}
                                             {msg.stickerUrl && (
-                                                <img src={msg.stickerUrl} alt="sticker" className="suite-msg-sticker" />
+                                                <img
+                                                    src={msg.stickerUrl}
+                                                    alt="sticker"
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="suite-msg-sticker"
+                                                />
                                             )}
-                                            {msg.content && <div>{msg.content}</div>}
+                                            {msg.imageUrl && (
+                                                <img
+                                                    src={msg.imageUrl}
+                                                    alt="attachment"
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="suite-msg-image clickable"
+                                                    onClick={() => setLightboxImage(msg.imageUrl)}
+                                                    title="Click to view full image"
+                                                />
+                                            )}
+                                            {msg.content && <div className="suite-msg-text">{msg.content}</div>}
                                         </div>
                                     )}
                                 </div>
@@ -744,69 +986,77 @@ export default function RoomSuite({
                     })}
                 </div>
                 {/* Chat Input Bar */}
-                <div className="suite-chat-footer">
-                    {showStickerTray && (
-                        <div className="sticker-popover">
-                            <div className="sticker-header">
-                                <span>stickers ({stickers.length}/10)</span>
-                                {stickers.length < 10 && (
-                                    <label className="role-pill clickable">
-                                        + add
-                                        <input type="file" accept="image/*" onChange={handleStickerUpload} hidden />
-                                    </label>
-                                )}
-                            </div>
-                            <div className="sticker-grid">
-                                {stickers.map((st) => (
-                                    <div
-                                        key={st.id}
-                                        className="sticker-item"
-                                        onClick={() => handleSendSticker(st.fileUrl)}
-                                    >
-                                        <img src={st.fileUrl} alt="" className="sticker-thumb" />
-                                        <button
-                                            type="button"
-                                            className="sticker-del-btn"
-                                            onClick={(e) => handleStickerDelete(st.id, e)}
-                                            title="Delete sticker"
+                <div className="suite-chat-footer-wrap">
+                    <div className="suite-chat-footer">
+                        {showStickerTray && (
+                            <div className="sticker-popover">
+                                <div className="sticker-header">
+                                    <span>stickers ({stickers.length}/10)</span>
+                                    {stickers.length < 10 && (
+                                        <label className="role-pill clickable">
+                                            + add
+                                            <input type="file" accept="image/*" onChange={handleStickerUpload} hidden />
+                                        </label>
+                                    )}
+                                </div>
+                                <div className="sticker-grid">
+                                    {stickers.map((st) => (
+                                        <div
+                                            key={st.id}
+                                            className="sticker-item"
+                                            onClick={() => handleSendSticker(st.fileUrl)}
                                         >
-                                            ×
-                                        </button>
-                                    </div>
-                                ))}
+                                            <img src={st.fileUrl} alt="" className="sticker-thumb" />
+                                            <button
+                                                type="button"
+                                                className="sticker-del-btn"
+                                                onClick={(e) => handleStickerDelete(st.id, e)}
+                                                title="Delete sticker"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    )}
-                    <form className="suite-chat-form" onSubmit={handleSendChat}>
-                        <div className="suite-chat-tools">
+                        )}
+                        <div className="suite-chat-toolbar">
+                            <div className="suite-chat-tools-left">
+                                <button
+                                    type="button"
+                                    className={`icon-box-btn suite-tool-btn ${showStickerTray ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setShowStickerTray((prev) => !prev)}
+                                    title="Custom Stickers (max 10)"
+                                >
+                                    <StickerIcon size={15} />
+                                </button>
+                                <label className="icon-box-btn suite-tool-btn clickable" title="Send Image">
+                                    <ImageIcon size={15} />
+                                    <input type="file" accept="image/*" onChange={handleChatImageUploads} hidden />
+                                </label>
+                            </div>
                             <button
                                 type="button"
-                                className={`icon-box-btn suite-tool-btn ${showStickerTray ? 'icon-box-btn-active' : ''}`}
-                                onClick={() => setShowStickerTray((prev) => !prev)}
-                                title="Custom Stickers (max 10)"
-                            >
-                                +
-                            </button>
-                            <button
-                                type="button"
-                                className={`icon-box-btn suite-tool-btn ${deleteMode ? 'toast-error' : ''}`}
+                                className={`icon-box-btn suite-tool-btn suite-tool-del ${deleteMode ? 'toast-error' : ''}`}
                                 onClick={() => setDeleteMode((prev) => !prev)}
                                 title="Toggle Delete Messages"
                             >
-                                <TrashIcon />
+                                <TrashIcon size={14} />
                             </button>
                         </div>
-                        <input
-                            type="text"
-                            className="retro-input suite-chat-input"
-                            placeholder="type a message..."
-                            value={chatText}
-                            onChange={(e) => setChatText(e.target.value)}
-                        />
-                        <button type="submit" className="icon-box-btn" title="Send">
-                            <SendIcon />
-                        </button>
-                    </form>
+                        <form className="suite-chat-form" onSubmit={handleSendChat}>
+                            <input
+                                type="text"
+                                className="retro-input suite-chat-input"
+                                placeholder="enter message..."
+                                value={chatText}
+                                onChange={(e) => setChatText(e.target.value)}
+                            />
+                            <button type="submit" className="icon-box-btn suite-send-btn" title="Send">
+                                <SendIcon size={16} />
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </aside>
             {/* Delete Room Confirmation Modal */}
@@ -834,6 +1084,236 @@ export default function RoomSuite({
                             >
                                 confirm delete
                             </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {showRoomSettings && (
+                <div className="modal-backdrop" onClick={() => setShowRoomSettings(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[room_settings // {room.name}]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowRoomSettings(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">room wallpaper (max 3 uploads / 15m)</div>
+                            <div className="suite-bg-controls">
+                                <label className="switch-mode-btn suite-bg-btn clickable">
+                                    <ImageIcon size={14} />
+                                    <span>{roomBgUrl ? 'change wallpaper' : 'upload wallpaper'}</span>
+                                    <input type="file" accept="image/*" onChange={handleBgUpload} hidden />
+                                </label>
+                                {roomBgUrl && (
+                                    <button
+                                        type="button"
+                                        className="switch-mode-btn suite-bg-reset-btn"
+                                        onClick={handleBgReset}
+                                    >
+                                        reset default
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        {isOwner && (
+                            <div className="suite-modal-section suite-danger-zone">
+                                <div className="suite-section-title">danger zone (owner)</div>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-delete-btn"
+                                    onClick={() => {
+                                        setShowRoomSettings(false);
+                                        setShowDeleteConfirm(true);
+                                    }}
+                                >
+                                    delete room
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+            {showStreamKeyModal && (
+                <div className="modal-backdrop" onClick={() => setShowStreamKeyModal(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[stream_key // whip & rtmp]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowStreamKeyModal(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <p className="server-telemetry">
+                            Compatible with any WHIP broadcaster (OBS 30+, Meld, GStreamer, Larix, FFmpeg) or RTMP (:1935).
+                        </p>
+                        <div className="suite-obs-field">
+                            <span className="suite-section-title">whip server url</span>
+                            <div className="suite-obs-row">
+                                <code className="suite-obs-code" title={whipUrl}>{whipUrl}</code>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(whipUrl);
+                                        showToast('Copied WHIP URL', 'success');
+                                    }}
+                                >
+                                    copy
+                                </button>
+                            </div>
+                        </div>
+                        <div className="suite-obs-field">
+                            <span className="suite-section-title">bearer stream key (private to you)</span>
+                            <div className="suite-obs-row">
+                                <code className="suite-obs-code">
+                                    {revealKey ? myStreamKey : '••••••••••••••••••••••••••••••••'}
+                                </code>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => setRevealKey((prev) => !prev)}
+                                >
+                                    {revealKey ? 'hide' : 'show'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="switch-mode-btn suite-obs-mini-btn"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(myStreamKey);
+                                        showToast('Copied stream key', 'success');
+                                    }}
+                                >
+                                    copy
+                                </button>
+                            </div>
+                        </div>
+                        <div className="suite-obs-footer">
+                            <span className="server-telemetry">Rotating invalidates your previous key</span>
+                            <button
+                                type="button"
+                                className="switch-mode-btn suite-obs-mini-btn suite-delete-btn"
+                                onClick={handleResetStreamKey}
+                            >
+                                reset key
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {lightboxImage && (
+                <div className="modal-backdrop" onClick={() => setLightboxImage(null)}>
+                    <TiltCard
+                        wrapperClassName="tilt-lightbox-wrap"
+                        className="tilt-lightbox-card"
+                        maxDeg={6}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <img
+                            src={lightboxImage}
+                            alt="Full view"
+                            className="suite-lightbox-img"
+                        />
+                    </TiltCard>
+                </div>
+            )}
+            {showAudioSettings && (
+                <div className="modal-backdrop" onClick={() => setShowAudioSettings(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">[voice_&_audio]</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowAudioSettings(false)}
+                                title="Close Audio Settings"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">microphone input</div>
+                            <select
+                                className="retro-input suite-invite-input"
+                                value={selectedMicId}
+                                onChange={(e) => selectMicDevice(e.target.value)}
+                                title="Select microphone input device"
+                            >
+                                <option value="">system default microphone</option>
+                                {micDevices.map((d, idx) => (
+                                    <option key={d.deviceId || `mic-${idx}`} value={d.deviceId}>
+                                        {d.label || `microphone ${idx + 1}`}
+                                    </option>
+                                ))}
+                            </select>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>mic gain ({Math.round(micGain * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1.5"
+                                    step="0.05"
+                                    value={micGain}
+                                    onChange={(e) => setMicGain(Number(e.target.value))}
+                                />
+                            </label>
+                            <div className="suite-fps-group">
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.noiseSuppression ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('noiseSuppression')}
+                                >
+                                    noise gate
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.echoCancellation ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('echoCancellation')}
+                                >
+                                    echo cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn suite-fps-btn ${micProcessing.autoGainControl ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => toggleMicProcessing('autoGainControl')}
+                                >
+                                    auto gain
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="suite-modal-section">
+                            <div className="suite-section-title">output levels</div>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>partner voice ({Math.round(voiceVolume * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={voiceVolume}
+                                    onChange={(e) => setVoiceVolume(Number(e.target.value))}
+                                />
+                            </label>
+                            <label className="suite-vol-control suite-modal-slider">
+                                <span>stage / stream ({Math.round(mediaVolume * 100)}%)</span>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.05"
+                                    value={mediaVolume}
+                                    onChange={(e) => updateMediaVolume(Number(e.target.value))}
+                                />
+                            </label>
                         </div>
                     </div>
                 </div>
