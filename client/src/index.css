@@ -3617,3 +3617,34 @@ input[type='range']::-moz-range-thumb {
     font-size: 16px;
   }
 }
+
+
+
+/* ==========================================================================
+   GLASS BLUR (UNPREFIXED) — kept in its own @supports block on purpose.
+   The production CSS minifier drops `backdrop-filter: var(...)` when it sits
+   next to `-webkit-backdrop-filter: var(...)`, which leaves Chrome/Edge/Firefox
+   (unprefixed only) with no blur while Safari/iOS still blur. Do not merge
+   these back into the rules above.
+   ========================================================================== */
+@supports (backdrop-filter: blur(1px)) {
+
+  .hub-topbar,
+  .left-rail,
+  .rooms-window,
+  .admin-dock,
+  .suite-left-col,
+  .suite-center-col,
+  .suite-right-col,
+  .dm-pane,
+  .outer-frame,
+  .inner-window,
+  .tui-modal,
+  .profile-popover,
+  .notif-popover,
+  .toast-banner,
+  .sticker-popover,
+  .notif-badge {
+    backdrop-filter: var(--glass-blur);
+  }
+}
