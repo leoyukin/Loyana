@@ -1939,10 +1939,6 @@ input[type='range']::-moz-range-thumb {
   border-left: 1px solid var(--border-dim);
 }
 
-.suite-right-col .suite-chat-feed {
-  background: var(--bg-stage);
-}
-
 .suite-col-header,
 .suite-stage-topbar {
   height: 46px;

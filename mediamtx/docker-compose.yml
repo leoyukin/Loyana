@@ -3,8 +3,6 @@ services:
     image: bluenviron/mediamtx:latest
     mem_limit: 256m
     restart: unless-stopped
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8889:8889"
       - "127.0.0.1:9997:9997"

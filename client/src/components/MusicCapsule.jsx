@@ -64,7 +64,7 @@ export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
         sendAction,
     } = useMusicJukebox({ socket, roomId, deafened });
 
-    const [minimized, setMinimized] = useState(true);
+    const [minimized, setMinimized] = useState(false);
     const [showQueue, setShowQueue] = useState(false);
     const [volMode, setVolMode] = useState('my');
     const [linkInput, setLinkInput] = useState('');

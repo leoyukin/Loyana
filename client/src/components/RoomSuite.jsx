@@ -103,7 +103,7 @@ export default function RoomSuite({
     const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
     const [showRoomSettings, setShowRoomSettings] = useState(false);
     const [showAudioSettings, setShowAudioSettings] = useState(false);
-    const [streamingMinimized, setStreamingMinimized] = useState(true);
+    const [streamingMinimized, setStreamingMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
@@ -348,7 +348,7 @@ export default function RoomSuite({
                 await Promise.resolve(req.call(el));
                 return;
             } catch {
-                // 
+                // Fall back below for mobile/iOS browsers that reject div fullscreen
             }
         }
         const video = el.querySelector('video.suite-stream-video');
@@ -357,7 +357,7 @@ export default function RoomSuite({
                 video.webkitEnterFullscreen();
                 return;
             } catch {
-                // 
+                // Fall back to viewport CSS fullscreen
             }
         }
         setPseudoFullscreen(true);
