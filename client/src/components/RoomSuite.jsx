@@ -103,7 +103,7 @@ export default function RoomSuite({
     const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
     const [showRoomSettings, setShowRoomSettings] = useState(false);
     const [showAudioSettings, setShowAudioSettings] = useState(false);
-    const [streamingMinimized, setStreamingMinimized] = useState(false);
+    const [streamingMinimized, setStreamingMinimized] = useState(true);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
