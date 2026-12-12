@@ -17,7 +17,7 @@ import MusicCapsule from './MusicCapsule.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon } from './Icons.jsx';
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon, RepeatIcon } from './Icons.jsx';
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -172,7 +172,7 @@ export default function RoomSuite({
         roomId: room.id,
         showToast,
     });
-    const { obsStream, obsStats } = useWhipStream({ roomId: room.id, active: liveState.mode === 'obs' })
+    const { obsStream, obsStats, reconnectObs } = useWhipStream({ roomId: room.id, active: liveState.mode === 'obs' })
     const [swapStreams, setSwapStreams] = useState(false);
     const [mediaVolume, setMediaVolumeState] = useState(() => {
         const raw = localStorage.getItem('loyana_stream_vol');
@@ -805,6 +805,17 @@ export default function RoomSuite({
                                 <span>{isHoldingNeko ? 'holding ctrl' : 'take ctrl'}</span>
                             </button>
                         )}
+                        {liveState.mode === 'obs' && !amIObsStreamer && (
+                            <button
+                                type="button"
+                                className="role-pill clickable suite-neko-ctrl-pill"
+                                onClick={reconnectObs}
+                                title="Reconnect OBS video stream"
+                            >
+                                <RepeatIcon size={13} />
+                                <span>sync</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className={`role-pill clickable suite-fullscreen-btn ${isFullscreen ? 'icon-box-btn-active' : ''}`}
@@ -854,6 +865,7 @@ export default function RoomSuite({
                                     </div>
                                 ) : obsStream ? (
                                     <StreamVideo
+                                        key={obsStream.id}
                                         stream={obsStream}
                                         muted={amIObsStreamer || deafened}
                                         className="suite-stream-video"

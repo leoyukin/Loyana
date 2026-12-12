@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -8,7 +8,14 @@ const ICE_SERVERS = [
 export default function useWhipStream({ roomId, active }) {
     const [obsStream, setObsStream] = useState(null);
     const [obsStats, setObsStats] = useState(null);
+    const [reconnectNonce, setReconnectNonce] = useState(0);
     const pcRef = useRef(null);
+
+    const reconnectObs = useCallback(() => {
+        setObsStream(null);
+        setObsStats(null);
+        setReconnectNonce((n) => n + 1);
+    }, []);
 
     useEffect(() => {
         if (!active) return undefined;
@@ -20,7 +27,6 @@ export default function useWhipStream({ roomId, active }) {
         let reconnecting = false;
 
         let lastFramesDecoded = 0;
-        let lastBytesReceived = 0;
         let lastProgressAt = Date.now();
 
         function clearTimers() {
@@ -54,6 +60,8 @@ export default function useWhipStream({ roomId, active }) {
             if (cancelled || reconnecting) return;
             reconnecting = true;
             closeCurrentSession();
+            setObsStream(null);
+            setObsStats(null);
             retryTimer = setTimeout(() => {
                 reconnecting = false;
                 if (!cancelled) startSession();
@@ -67,19 +75,22 @@ export default function useWhipStream({ roomId, active }) {
             const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
             pcRef.current = pc;
             lastFramesDecoded = 0;
-            lastBytesReceived = 0;
             lastProgressAt = Date.now();
 
             pc.addTransceiver('video', { direction: 'recvonly' });
             pc.addTransceiver('audio', { direction: 'recvonly' });
 
             const mediaStream = new MediaStream();
+            let streamPublished = false;
             pc.ontrack = (e) => {
                 if (!mediaStream.getTracks().some((t) => t.id === e.track.id)) {
                     mediaStream.addTrack(e.track);
                 }
                 lastProgressAt = Date.now();
-                if (!cancelled) setObsStream(new MediaStream(mediaStream.getTracks()));
+                if (!cancelled && !streamPublished && mediaStream.getVideoTracks().length > 0) {
+                    streamPublished = true;
+                    setObsStream(mediaStream);
+                }
             };
 
             function handleStateCheck() {
@@ -167,10 +178,8 @@ export default function useWhipStream({ roomId, active }) {
                     if (report.type === 'inbound-rtp' && report.kind === 'video') {
                         sawVideoReport = true;
                         const frames = report.framesDecoded || 0;
-                        const bytes = report.bytesReceived || 0;
-                        if (frames > lastFramesDecoded || bytes > lastBytesReceived) {
+                        if (frames > lastFramesDecoded) {
                             lastFramesDecoded = frames;
-                            lastBytesReceived = bytes;
                             lastProgressAt = Date.now();
                         }
                         setObsStats({
@@ -185,7 +194,7 @@ export default function useWhipStream({ roomId, active }) {
                     lastFramesDecoded > 0 &&
                     pc.connectionState === 'connected' &&
                     document.visibilityState === 'visible' &&
-                    Date.now() - lastProgressAt > 10000
+                    Date.now() - lastProgressAt > 7500
                 ) {
                     console.warn('[whep] stream stalled, reconnecting...');
                     scheduleReconnect(250);
@@ -203,7 +212,7 @@ export default function useWhipStream({ roomId, active }) {
             setObsStream(null);
             setObsStats(null);
         };
-    }, [roomId, active]);
+    }, [roomId, active, reconnectNonce]);
 
-    return { obsStream: active ? obsStream : null, obsStats: active ? obsStats : null };
+    return { obsStream: active ? obsStream : null, obsStats: active ? obsStats : null, reconnectObs };
 }
