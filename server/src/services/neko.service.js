@@ -13,6 +13,13 @@ const NEKO_PORT = 8080;
 const DOCKER_BIN = process.env.DOCKER_BIN || 'docker';
 
 let session = null;
+let dockerQueue = Promise.resolve();
+
+function withDockerLock(task) {
+    const next = dockerQueue.then(task, task);
+    dockerQueue = next.catch(() => {});
+    return next;
+}
 
 function waitForPort(port, timeoutMs = 30000) {
     const deadline = Date.now() + timeoutMs;
@@ -30,34 +37,51 @@ function waitForPort(port, timeoutMs = 30000) {
     });
 }
 
-export async function startNeko(roomId, ownerId) {
-    const result = acquireLease(roomId, ownerId);
-    if (!result.ok) return result;
-    if (session) return { ok: true, password: session.password };
-
-    const password = crypto.randomBytes(12).toString('hex');
-    const adminPassword = crypto.randomBytes(12).toString('hex');
+async function composeUpNeko(password, adminPassword) {
+    const args = ['compose', '-f', COMPOSE_FILE, 'up', '-d', '--force-recreate', '--remove-orphans'];
+    const opts = {
+        env: {
+            ...process.env,
+            NEKO_USER_PASSWORD: password,
+            NEKO_ADMIN_PASSWORD: adminPassword,
+        },
+    };
     try {
-        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'up', '-d'], {
-            env: {
-                ...process.env,
-                NEKO_USER_PASSWORD: password,
-                NEKO_ADMIN_PASSWORD: adminPassword,
-            },
-        });
-        await waitForPort(NEKO_PORT);
-        session = { roomId, password };
-        return { ok: true, password };
-    } catch (err) {
-        releaseLease(roomId);
-        throw err;
+        await run(DOCKER_BIN, args, opts);
+    } catch {
+        // Recover from stale/conflicting /neko-neko-1 containers left by interrupted compose runs
+        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down', '--remove-orphans']).catch(() => {});
+        await run(DOCKER_BIN, ['rm', '-f', 'neko-neko-1']).catch(() => {});
+        await run(DOCKER_BIN, args, opts);
     }
 }
 
+export async function startNeko(roomId, ownerId) {
+    return withDockerLock(async () => {
+        const result = acquireLease(roomId, ownerId);
+        if (!result.ok) return result;
+        if (session) return { ok: true, password: session.password };
+
+        const password = crypto.randomBytes(12).toString('hex');
+        const adminPassword = crypto.randomBytes(12).toString('hex');
+        try {
+            await composeUpNeko(password, adminPassword);
+            await waitForPort(NEKO_PORT);
+            session = { roomId, password };
+            return { ok: true, password };
+        } catch (err) {
+            releaseLease(roomId);
+            throw err;
+        }
+    });
+}
+
 export async function stopNeko(roomId) {
-    if (!releaseLease(roomId)) return;
-    session = null;
-    await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down']);
+    return withDockerLock(async () => {
+        if (!releaseLease(roomId)) return;
+        session = null;
+        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down', '--remove-orphans']);
+    });
 }
 
 export function getNekoSession(roomId) {
@@ -66,10 +90,14 @@ export function getNekoSession(roomId) {
     }
     return null;
 }
+
 export async function cleanupNekoOnBoot() {
-    try {
-        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down']);
-    } catch {
-        // 
-    }
+    return withDockerLock(async () => {
+        if (session) return;
+        try {
+            await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down', '--remove-orphans']);
+        } catch {
+            //
+        }
+    });
 }

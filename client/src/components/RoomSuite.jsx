@@ -44,24 +44,46 @@ function formatTime(isoString) {
 
 function StreamVideo({ stream, muted = false, volume = 1, className = '' }) {
     const videoRef = useRef(null);
+    const mutedRef = useRef(muted);
+
     useEffect(() => {
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) return undefined;
         video.srcObject = stream || null;
-        if (!stream) return;
-        video.muted = muted;
-        video.play().catch(() => {
+        if (!stream) return undefined;
 
-            video.muted = true;
-            video.play().catch(() => { });
-            if (!muted) {
-                const unmuteOnClick = () => {
-                    if (videoRef.current) videoRef.current.muted = false;
-                };
-                window.addEventListener('pointerdown', unmuteOnClick, { once: true });
-            }
-        });
-    }, [stream, muted]);
+        const tryPlay = () => {
+            video.muted = mutedRef.current;
+            video.play().catch(() => {
+                video.muted = true;
+                video.play().catch(() => { });
+                if (!mutedRef.current) {
+                    const unmuteOnClick = () => {
+                        if (videoRef.current) videoRef.current.muted = mutedRef.current;
+                    };
+                    window.addEventListener('pointerdown', unmuteOnClick, { once: true });
+                }
+            });
+        };
+
+        tryPlay();
+        video.addEventListener('canplay', tryPlay);
+        const tracks = stream.getTracks();
+        tracks.forEach((t) => t.addEventListener('unmute', tryPlay));
+
+        return () => {
+            video.removeEventListener('canplay', tryPlay);
+            tracks.forEach((t) => t.removeEventListener('unmute', tryPlay));
+        };
+    }, [stream]);
+
+    useEffect(() => {
+        mutedRef.current = muted;
+        if (videoRef.current) {
+            videoRef.current.muted = muted;
+        }
+    }, [muted]);
+
     useEffect(() => {
         if (videoRef.current) {
             videoRef.current.volume = volume;
