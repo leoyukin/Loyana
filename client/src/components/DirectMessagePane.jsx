@@ -196,11 +196,7 @@ export default function DirectMessagePane({
                     title={`View @${friend.username}'s profile`}
                 >
                     <div className="avatar-circle dm-header-avatar">
-                        {friend.avatarUrl ? (
-                            <img src={friend.avatarUrl} alt="" className="avatar-img" />
-                        ) : (
-                            friend.username.slice(0, 2).toUpperCase()
-                        )}
+                        <img src={friend.avatarUrl || '/default-avatar.svg'} alt="" className="avatar-img" />
                         <span className={`status-dot dot-${friendStatus}`} />
                     </div>
                     <span className="room-title">@{friend.username}</span>

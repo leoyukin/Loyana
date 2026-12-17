@@ -109,6 +109,78 @@
   --glass-blur: blur(10px) saturate(145%);
 }
 
+:root[data-theme='white-shade'] {
+  --bg-page: #eaedf4;
+  --bg-outer: rgba(249, 250, 253, 0.92);
+  --bg-window: rgba(244, 246, 251, 0.9);
+  --bg-crust: rgba(234, 238, 247, 0.92);
+  --bg-stage: rgba(232, 236, 246, 0.94);
+  --bg-elevated: rgba(222, 228, 242, 0.94);
+  --border-dim: rgba(28, 34, 52, 0.16);
+  --border-bright: rgba(28, 34, 52, 0.36);
+  --pane-outline-glow: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 8px 26px rgba(18, 24, 42, 0.14);
+  --accent-blue: #4c62c4;
+  --accent-dim-blue: rgba(76, 98, 196, 0.16);
+  --accent-lavender: #667ad6;
+  --accent-warm: #b57b2a;
+  --status-online: #2f96a6;
+  --status-error: #c9465b;
+  --text-main: #181c28;
+  --text-muted: #586077;
+  --grid-dot: rgba(28, 34, 52, 0.055);
+  --banner-grad: linear-gradient(135deg, rgba(222, 228, 244, 0.86) 0%, rgba(238, 241, 250, 0.78) 55%, rgba(212, 219, 236, 0.9) 100%);
+  --hub-wallpaper-veil: linear-gradient(180deg,
+      rgba(242, 245, 252, 0.56) 0%,
+      rgba(234, 239, 250, 0.68) 55%,
+      rgba(224, 230, 244, 0.78) 100%);
+  --atmo-bg:
+    radial-gradient(ellipse 65% 55% at 16% 14%, rgba(184, 196, 236, 0.42) 0%, transparent 70%),
+    radial-gradient(ellipse 58% 60% at 84% 80%, rgba(202, 210, 238, 0.36) 0%, transparent 72%),
+    repeating-linear-gradient(-58deg,
+      rgba(28, 34, 52, 0.025) 0px,
+      rgba(28, 34, 52, 0.025) 2px,
+      transparent 2px,
+      transparent 38px),
+    linear-gradient(160deg, #eef1f7 0%, #e4e8f2 50%, #edf0f7 100%);
+  --glass-blur: blur(12px) saturate(135%);
+}
+
+:root[data-theme='midnight-ivy'] {
+  --bg-page: #07080d;
+  --bg-outer: rgba(11, 13, 21, 0.58);
+  --bg-window: rgba(13, 15, 25, 0.52);
+  --bg-crust: rgba(8, 9, 16, 0.48);
+  --bg-stage: rgba(6, 7, 13, 0.66);
+  --bg-elevated: rgba(24, 29, 52, 0.58);
+  --border-dim: rgba(126, 148, 238, 0.28);
+  --border-bright: rgba(154, 174, 255, 0.64);
+  --pane-outline-glow: 0 0 0 1px rgba(126, 148, 238, 0.16), 0 8px 28px rgba(4, 5, 12, 0.62);
+  --accent-blue: #7e94ee;
+  --accent-dim-blue: rgba(126, 148, 238, 0.22);
+  --accent-lavender: #a3b4ff;
+  --accent-warm: #d6b272;
+  --status-online: #78c6d4;
+  --status-error: #e07288;
+  --text-main: #e2e7ff;
+  --text-muted: #8a94c2;
+  --grid-dot: rgba(126, 148, 238, 0.05);
+  --banner-grad: linear-gradient(135deg, rgba(16, 20, 38, 0.82) 0%, rgba(30, 38, 72, 0.66) 55%, rgba(9, 10, 18, 0.86) 100%);
+  --hub-wallpaper-veil: linear-gradient(180deg,
+      rgba(7, 8, 15, 0.34) 0%,
+      rgba(10, 12, 24, 0.46) 55%,
+      rgba(6, 7, 14, 0.62) 100%);
+  --atmo-bg:
+    radial-gradient(ellipse 65% 55% at 18% 14%, rgba(98, 118, 214, 0.26) 0%, transparent 70%),
+    radial-gradient(ellipse 58% 60% at 84% 80%, rgba(72, 88, 174, 0.22) 0%, transparent 72%),
+    repeating-linear-gradient(-58deg,
+      rgba(126, 148, 238, 0.035) 0px,
+      rgba(126, 148, 238, 0.035) 2px,
+      transparent 2px,
+      transparent 36px),
+    linear-gradient(160deg, #07080d 0%, #101324 48%, #06070c 100%);
+  --glass-blur: blur(10px) saturate(140%);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -654,6 +726,8 @@ input[type='range']::-moz-range-thumb {
    ========================================================================== */
 
 .hub-outer {
+  position: relative;
+  isolation: isolate;
   height: 100dvh;
   min-height: 100dvh;
   max-height: 100dvh;
@@ -671,6 +745,8 @@ input[type='range']::-moz-range-thumb {
 }
 
 .hub-topbar {
+  position: relative;
+  z-index: 2;
   height: 46px;
   flex-shrink: 0;
   display: flex;
@@ -692,25 +768,28 @@ input[type='range']::-moz-range-thumb {
 }
 
 .palette-switcher {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
 }
 
 .palette-btn {
-  background: var(--bg-crust);
-  border: 1px solid var(--border-dim);
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.68rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: var(--radius-ctl);
+  font-size: 0.64rem;
+  padding: 0.18rem 0.56rem;
+  border-radius: 999px;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .palette-btn:hover {
-  border-color: var(--border-bright);
   color: var(--text-main);
 }
 
@@ -722,6 +801,8 @@ input[type='range']::-moz-range-thumb {
 }
 
 .hub-layout {
+  position: relative;
+  z-index: 2;
   flex: 1;
   display: flex;
   gap: 0;
@@ -1370,11 +1451,26 @@ input[type='range']::-moz-range-thumb {
 .settings-account-card {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.65rem;
   padding: 0.55rem 0.65rem;
   background: var(--bg-crust);
   border: 1px solid var(--border-dim);
   border-radius: var(--radius-ctl);
+}
+
+.settings-account-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.settings-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
 }
 
 .settings-account-meta {
@@ -1397,6 +1493,53 @@ input[type='range']::-moz-range-thumb {
   width: 100%;
   padding: 0.55rem 0.7rem;
   text-align: left;
+}
+
+.settings-theme-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.settings-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.settings-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.6rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.settings-theme-btn:hover {
+  border-color: var(--border-bright);
+  color: var(--text-main);
+}
+
+.settings-theme-btn-active {
+  background: var(--accent-dim-blue);
+  border-color: var(--accent-blue);
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.theme-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
 }
 
 .admin-console-grid {
@@ -1953,6 +2096,8 @@ input[type='range']::-moz-range-thumb {
 .suite-left-col,
 .suite-center-col,
 .suite-right-col {
+  position: relative;
+  z-index: 2;
   height: 100%;
   background: var(--bg-window);
   border: none;
@@ -3503,6 +3648,63 @@ input[type='range']::-moz-range-thumb {
 :root[data-theme='sakura'] .macos-ctl-active {
   background: linear-gradient(135deg, rgba(255, 158, 192, 0.34) 0%, rgba(247, 207, 160, 0.24) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 232, 242, 0.24);
+}
+
+:root[data-theme='white-shade'] body::after {
+  opacity: 0.14;
+}
+
+:root[data-theme='white-shade'] .role-pill-room {
+  background: rgba(248, 250, 254, 0.88);
+  color: var(--text-main);
+}
+
+/* Room glass logic:
+   - Default room background (!roomBgUrl) stays crisp solid/matte (glass off).
+   - Custom room background (.suite-with-wallpaper) turns frosted glass ON by default. */
+.suite-layout:not(.suite-with-wallpaper) .suite-left-col,
+.suite-layout:not(.suite-with-wallpaper) .suite-center-col,
+.suite-layout:not(.suite-with-wallpaper) .suite-right-col {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--bg-page);
+}
+
+:root[data-theme='white-shade'] .suite-with-wallpaper {
+  --bg-outer: rgba(249, 250, 253, 0.48);
+  --bg-window: rgba(244, 246, 251, 0.42);
+  --bg-crust: rgba(234, 238, 247, 0.5);
+  --bg-stage: rgba(230, 235, 246, 0.36);
+  --bg-elevated: rgba(222, 228, 242, 0.58);
+}
+
+/* Main Hub Glass Effect Off (respects Settings toggle on Hub; custom room wallpapers keep glass) */
+:root[data-glass='off'] .hub-topbar,
+:root[data-glass='off'] .left-rail,
+:root[data-glass='off'] .rooms-window,
+:root[data-glass='off'] .admin-dock,
+:root[data-glass='off'] .dm-pane,
+:root[data-glass='off'] .tui-modal,
+:root[data-glass='off'] .profile-popover,
+:root[data-glass='off'] .notif-popover,
+:root[data-glass='off'] .toast-banner {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--bg-page);
+}
+
+.rain-overlay-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+:root[data-theme='midnight-ivy'] .enter-btn,
+:root[data-theme='midnight-ivy'] .palette-btn-active,
+:root[data-theme='midnight-ivy'] .macos-ctl-active {
+  background: linear-gradient(135deg, rgba(126, 148, 238, 0.34) 0%, rgba(82, 102, 198, 0.24) 100%);
+  box-shadow: inset 0 1px 0 rgba(196, 208, 255, 0.22);
 }
 
 .hub-mobile-btn {

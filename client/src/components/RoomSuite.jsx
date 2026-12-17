@@ -528,11 +528,7 @@ export default function RoomSuite({
                                 return (
                                     <div key={u.id} className="suite-roster-card">
                                         <div className={`suite-roster-avatar ${isSpeaking ? 'speaking' : ''}`}>
-                                            {u.avatarUrl ? (
-                                                <img src={u.avatarUrl} alt="" className="avatar-img" />
-                                            ) : (
-                                                u.username.slice(0, 2).toUpperCase()
-                                            )}
+                                            <img src={u.avatarUrl || '/default-avatar.svg'} alt="" className="avatar-img" />
                                             <span className={`status-dot dot-${uStatus}`} />
                                         </div>
                                         <div className="suite-roster-meta">
@@ -981,11 +977,7 @@ export default function RoomSuite({
                                     title={member ? `@${member.username} (${memberStatus})` : 'Invite a friend to fill slot 2'}
                                 >
                                     {member ? (
-                                        member.avatarUrl ? (
-                                            <img src={member.avatarUrl} alt="" className="avatar-img" />
-                                        ) : (
-                                            member.username.slice(0, 2).toUpperCase()
-                                        )
+                                        <img src={member.avatarUrl || '/default-avatar.svg'} alt="" className="avatar-img" />
                                     ) : (
                                         '?'
                                     )}
