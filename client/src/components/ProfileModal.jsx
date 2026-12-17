@@ -40,10 +40,9 @@ export default function ProfileModal({ profileUser, canEdit, initialEdit = false
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     if (!profileUser) return null;
-    const initials = profileUser.username.slice(0, 2).toUpperCase();
     const canUseGif = profileUser.role === 'admin' || profileUser.role === 'trusted';
-    const activeAvatarUrl = avatarPreview || profileUser.avatarUrl;
-    const activeBannerUrl = bannerPreview || profileUser.bannerUrl;
+    const activeAvatarUrl = avatarPreview || profileUser.avatarUrl || '/default-avatar.svg';
+    const activeBannerUrl = bannerPreview || profileUser.bannerUrl || '/default-banner.svg';
     function handleStartEdit() {
         setDisplayName(profileUser.displayName || profileUser.username || '');
         setBio(profileUser.bio || '');
@@ -148,24 +147,20 @@ export default function ProfileModal({ profileUser, canEdit, initialEdit = false
                             className={`room-icon-overlap modal-avatar ${isEditing ? 'clickable' : ''}`}
                             title={isEditing ? 'Click to choose new PFP' : undefined}
                         >
-                            {activeAvatarUrl ? (
-                                <img
-                                    src={activeAvatarUrl}
-                                    alt=""
-                                    className="avatar-img"
-                                    style={
-                                        avatarPreview
-                                            ? {
-                                                objectPosition: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
-                                                transformOrigin: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
-                                                transform: `scale(${avatarZoom})`,
-                                            }
-                                            : undefined
-                                    }
-                                />
-                            ) : (
-                                initials
-                            )}
+                            <img
+                                src={activeAvatarUrl}
+                                alt=""
+                                className="avatar-img"
+                                style={
+                                    avatarPreview
+                                        ? {
+                                            objectPosition: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
+                                            transformOrigin: `${50 - avatarPosX}% ${50 - avatarPosY}%`,
+                                            transform: `scale(${avatarZoom})`,
+                                        }
+                                        : undefined
+                                }
+                            />
                             {isEditing && <input type="file" accept="image/*" onChange={handleAvatarChange} hidden />}
                         </label>
                         <div className="modal-name-box">

@@ -8,6 +8,7 @@ import LoadingDots from './LoadingDots.jsx';
 import TicketModal from './TicketModal.jsx';
 import AdminConsole from './AdminConsole.jsx';
 import DirectMessagePane from './DirectMessagePane.jsx';
+import RainOverlay from './RainOverlay.jsx';
 import { getProfile } from '../api/profile.js';
 import { getUnreadDmCounts } from '../api/dms.js';
 import { submitBugTicket } from '../api/tickets.js';
@@ -37,6 +38,15 @@ import {
 import TiltCard from './TiltCard.jsx';
 import * as adminInput from '../api/admin.js'
 const APP_VERSION = 'v1.0';
+const DEFAULT_AVATAR_URL = '/default-avatar.svg';
+const THEME_OPTIONS = [
+    { id: 'y2k', label: 'Y2K', swatch: '#9da6f7' },
+    { id: 'dark', label: 'NIGHT', swatch: '#282830' },
+    { id: 'sakura', label: 'SAKURA', swatch: '#ff9ec0' },
+    { id: 'white-shade', label: 'WHITE SHADE', swatch: '#eef1f7' },
+    { id: 'midnight-ivy', label: 'MIDNIGHT IVY', swatch: '#7e94ee' },
+];
+const VALID_THEME_IDS = new Set(THEME_OPTIONS.map((t) => t.id));
 
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -50,11 +60,13 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     // Sidebar
     const [sidebarExpanded, setSidebarExpanded] = useState(() => window.innerWidth > 900);
     const [mobileRailOpen, setMobileRailOpen] = useState(false);
-    // Palette state ('y2k' | 'dark' | 'sakura')
+    // Palette state ('y2k' | 'dark' | 'sakura' | 'white-shade' | 'midnight-ivy')
     const [palette, setPalette] = useState(() => {
         const saved = localStorage.getItem('loyana_palette');
-        return saved === 'dark' || saved === 'sakura' ? saved : 'y2k';
+        return VALID_THEME_IDS.has(saved) ? saved : 'y2k';
     });
+    const [glassEnabled, setGlassEnabled] = useState(() => localStorage.getItem('loyana_glass') !== 'false');
+    const [rainEnabled, setRainEnabled] = useState(() => localStorage.getItem('loyana_rain') === 'true');
 
 
     const [showCreateRoom, setShowCreateRoom] = useState(false);
@@ -130,6 +142,15 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         document.documentElement.dataset.theme = palette;
         localStorage.setItem('loyana_palette', palette);
     }, [palette]);
+
+    useEffect(() => {
+        document.documentElement.dataset.glass = glassEnabled ? 'on' : 'off';
+        localStorage.setItem('loyana_glass', String(glassEnabled));
+    }, [glassEnabled]);
+
+    useEffect(() => {
+        localStorage.setItem('loyana_rain', String(rainEnabled));
+    }, [rainEnabled]);
 
     async function refreshSocialData() {
         try {
@@ -433,7 +454,6 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         },
     };
 
-    const userInitials = user.username.slice(0, 2).toUpperCase();
     const totalNotifications = requests.length + roomInvites.length;
 
     function getStatus(profile) {
@@ -458,6 +478,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
 
     return (
         <div className={`hub-outer ${!activeRoom ? 'hub-with-wallpaper' : ''}`}>
+            {glassEnabled && rainEnabled && <RainOverlay theme={palette} />}
             {/* Top TUI Status Bar */}
             {!activeRoom && (
                 <header className="hub-topbar">
@@ -482,8 +503,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         )}
                     </div>
 
-                    <div className="palette-switcher">
-                        <span className="server-telemetry hub-uptime-hide">PALETTE:</span>
+                    <div className="palette-switcher" role="group" aria-label="Quick Theme">
                         <button
                             type="button"
                             className={`palette-btn ${palette === 'y2k' ? 'palette-btn-active' : ''}`}
@@ -497,13 +517,6 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             onClick={() => setPalette('dark')}
                         >
                             NIGHT
-                        </button>
-                        <button
-                            type="button"
-                            className={`palette-btn ${palette === 'sakura' ? 'palette-btn-active' : ''}`}
-                            onClick={() => setPalette('sakura')}
-                        >
-                            SAKURA
                         </button>
                     </div>
                 </header>
@@ -580,16 +593,12 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                 title={`Message @${friend.username} (${fStatus})`}
                                             >
                                                 <div className="avatar-circle friend-avatar">
-                                                    {friend.avatarUrl ? (
-                                                        <img
-                                                            src={friend.avatarUrl}
-                                                            alt=""
-                                                            draggable="false"
-                                                            className="avatar-img"
-                                                        />
-                                                    ) : (
-                                                        friend.username.slice(0, 2).toUpperCase()
-                                                    )}
+                                                    <img
+                                                        src={friend.avatarUrl || DEFAULT_AVATAR_URL}
+                                                        alt=""
+                                                        draggable="false"
+                                                        className="avatar-img"
+                                                    />
                                                     <span className={`status-dot dot-${fStatus}`} />
                                                     {unread > 0 && (
                                                         <span className="notif-badge friend-unread-badge">{unread}</span>
@@ -668,16 +677,12 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     }}
                                     title={`@${user.username} (${myLiveStatus})`}
                                 >
-                                    {myProfile.avatarUrl ? (
-                                        <img
-                                            src={myProfile.avatarUrl}
-                                            alt=""
-                                            draggable="false"
-                                            className="avatar-img"
-                                        />
-                                    ) : (
-                                        userInitials
-                                    )}
+                                    <img
+                                        src={myProfile.avatarUrl || DEFAULT_AVATAR_URL}
+                                        alt=""
+                                        draggable="false"
+                                        className="avatar-img"
+                                    />
                                     <span className={`status-dot dot-${myLiveStatus}`} />
                                 </button>
 
@@ -849,11 +854,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         <div key={`friend-${reqItem.requestId}`} className="notif-item">
                                             <div className="notif-user">
                                                 <div className="notif-avatar">
-                                                    {reqItem.avatarUrl ? (
-                                                        <img src={reqItem.avatarUrl} alt="" className="avatar-img" />
-                                                    ) : (
-                                                        reqItem.username.slice(0, 2).toUpperCase()
-                                                    )}
+                                                    <img
+                                                        src={reqItem.avatarUrl || DEFAULT_AVATAR_URL}
+                                                        alt=""
+                                                        className="avatar-img"
+                                                    />
                                                 </div>
                                                 <div>
                                                     <div className="room-title">{reqItem.displayName}</div>
@@ -968,44 +973,87 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             </button>
                         </div>
                         <div className="settings-account-card">
-                            <div className="avatar-circle friend-avatar">
-                                {myProfile.avatarUrl ? (
-                                    <img src={myProfile.avatarUrl} alt="" className="avatar-img" />
-                                ) : (
-                                    userInitials
-                                )}
-                            </div>
-                            <div className="settings-account-meta">
-                                <div className="room-title">{myProfile.displayName || user.username}</div>
-                                <div className="server-telemetry">
-                                    @{user.username} · <span className="role-pill">{user.role}</span>
+                            <div className="settings-account-left">
+                                <div className="avatar-circle friend-avatar">
+                                    <img
+                                        src={myProfile.avatarUrl || DEFAULT_AVATAR_URL}
+                                        alt=""
+                                        className="avatar-img"
+                                    />
+                                </div>
+                                <div className="settings-account-meta">
+                                    <div className="room-title">{myProfile.displayName || user.username}</div>
+                                    <div className="server-telemetry">
+                                        @{user.username} · <span className="role-pill">{user.role}</span>
+                                    </div>
                                 </div>
                             </div>
+                            <div className="settings-account-actions">
+                                <button
+                                    type="button"
+                                    className="tui-mini-btn"
+                                    onClick={() => {
+                                        setShowSettingsModal(false);
+                                        setCanEditModal(true);
+                                        setSelectedProfile(myProfile);
+                                    }}
+                                    title="Edit avatar, banner, display name & bio"
+                                >
+                                    [edit]
+                                </button>
+                                <button
+                                    type="button"
+                                    className="tui-mini-btn tui-danger"
+                                    onClick={() => {
+                                        setShowSettingsModal(false);
+                                        handleLogout();
+                                    }}
+                                    title="End current session"
+                                >
+                                    [logout]
+                                </button>
+                            </div>
                         </div>
-                        <div className="settings-action-list">
-                            <button
-                                type="button"
-                                className="switch-mode-btn settings-action-btn"
-                                onClick={() => {
-                                    setShowSettingsModal(false);
-                                    setCanEditModal(true);
-                                    setSelectedProfile(myProfile);
-                                }}
-                            >
-                                <span>edit profile</span>
-                                <span className="server-telemetry">avatar, banner, bio</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="switch-mode-btn settings-action-btn suite-delete-btn"
-                                onClick={() => {
-                                    setShowSettingsModal(false);
-                                    handleLogout();
-                                }}
-                            >
-                                <span>logout</span>
-                                <span className="server-telemetry">end current session</span>
-                            </button>
+                        <div className="settings-theme-section">
+                            <span className="suite-section-title">// theme</span>
+                            <div className="settings-theme-grid">
+                                {THEME_OPTIONS.map((t) => (
+                                    <button
+                                        key={t.id}
+                                        type="button"
+                                        className={`settings-theme-btn ${palette === t.id ? 'settings-theme-btn-active' : ''}`}
+                                        onClick={() => setPalette(t.id)}
+                                    >
+                                        <span className="theme-swatch" style={{ background: t.swatch }} />
+                                        <span>{t.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="settings-theme-section">
+                            <span className="suite-section-title">// atmosphere</span>
+                            <div className="settings-action-list">
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn settings-action-btn ${glassEnabled ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setGlassEnabled((prev) => !prev)}
+                                >
+                                    <span>glass effect</span>
+                                    <span className="role-pill">{glassEnabled ? 'on' : 'off'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!glassEnabled}
+                                    className={`switch-mode-btn settings-action-btn ${glassEnabled && rainEnabled ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setRainEnabled((prev) => !prev)}
+                                    title={!glassEnabled ? 'Turn on glass effect to enable rain' : undefined}
+                                >
+                                    <span>subtle rain</span>
+                                    <span className="role-pill">
+                                        {!glassEnabled ? 'glass off' : rainEnabled ? 'on' : 'off'}
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
