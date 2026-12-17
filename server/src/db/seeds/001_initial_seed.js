@@ -8,12 +8,12 @@ export async function seed(knex) {
     const rawPassword = process.env.ADMIN_PASSWORD || 'changeme123';
     const passwordHash = await bcrypt.hash(rawPassword, 10);
 
-    const [adminId] = await knex('users').insert({
+    const [{ id: adminId }] = await knex('users').insert({
         email: process.env.ADMIN_EMAIL || 'admin@loyana.local',
         username: process.env.ADMIN_USERNAME || 'anakin',
         password_hash: passwordHash,
         role: 'admin',
-    });
+    }).returning('id');
 
     await knex('profiles').insert({
         user_id: adminId,

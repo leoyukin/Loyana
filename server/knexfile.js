@@ -1,14 +1,29 @@
-const base = {
-    client: 'better-sqlite3',
-    useNullAsDefault: true,
+const shared = {
     migrations: { directory: './src/db/migrations' },
     seeds: { directory: './src/db/seeds' },
 };
-const fileDb = {
-    filename: process.env.DB_FILE || './data/loyana.sqlite',
-};
+
+const sqliteBase = {
+    client: 'better-sqlite3',
+    useNullAsDefault: true,
+    ...shared
+}
+
+const liveConfig = process.env.DATABASE_URL ? {
+    client: 'pg',
+    connection: process.env.DATABASE_URL,
+    ...shared
+} : {
+    ...sqliteBase,
+    connection: { filename: process.env.DB_FILE || './data/loyana.sqlite' }
+}
+
+
 export default {
-    development: { ...base, connection: fileDb },
-    production: { ...base, connection: fileDb },
-    test: { ...base, connection: { filename: ':memory:' } },
-};
+    development: liveConfig,
+    production: liveConfig,
+    test: {
+        ...sqliteBase,
+        connection: { filename: ':memory:' }
+    }
+}

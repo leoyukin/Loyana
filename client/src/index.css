@@ -1349,19 +1349,54 @@ input[type='range']::-moz-range-thumb {
 
 .admin-log-row {
   display: grid;
-  grid-template-columns: 56px 1fr auto auto;
-  gap: 0.65rem;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(0, 145px) auto;
+  gap: 0.55rem;
   align-items: center;
   background: var(--bg-crust);
   border: 1px solid var(--border-dim);
   padding: 0.28rem 0.55rem;
   font-size: 0.72rem;
+  min-width: 0;
 }
 
-.admin-log-main {
+.admin-log-main,
+.admin-log-ip {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.settings-account-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+}
+
+.settings-account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.settings-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.settings-action-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
 }
 
 .admin-console-grid {
@@ -1640,6 +1675,7 @@ input[type='range']::-moz-range-thumb {
   height: 96px;
   margin-top: -28px;
   overflow: hidden;
+  box-shadow: 0 0 0 1.5px var(--accent-lavender);
 }
 
 .modal-name-box {
@@ -3593,10 +3629,11 @@ input[type='range']::-moz-range-thumb {
   }
 
   .top-pill-flush {
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-width: none;
+    padding: 0.22rem 0.45rem;
+    font-size: 0.64rem;
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .palette-btn {
@@ -3667,15 +3704,41 @@ input[type='range']::-moz-range-thumb {
     height: 220px;
   }
 
+  .admin-log-row {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 96px) auto;
+    gap: 0.35rem;
+    padding: 0.24rem 0.4rem;
+    font-size: 0.64rem;
+  }
+
+  .hub-badge,
+  .top-pill {
+    font-size: 0.7rem;
+  }
+
+  .room-title,
+  .friend-row-name {
+    font-size: 0.76rem;
+  }
+
+  .suite-msg-bubble {
+    font-size: 0.76rem;
+  }
+
+  .server-telemetry,
+  .admin-tab {
+    font-size: 0.64rem;
+  }
+
   .friend-search-input {
     flex: 1;
     width: auto;
-    font-size: 16px;
+    font-size: 0.82rem;
   }
 
   .retro-input,
   .password-row input {
-    font-size: 16px;
+    font-size: 0.82rem;
   }
 }
 

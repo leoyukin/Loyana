@@ -4,9 +4,13 @@ node_modules/
 dist/
 *.db
 *.sqlite
+*.dump
 .DS_Store
 Thumbs.db
 .vscode/
 data/
 uploads/
 neko/profile
+docs/
+docs/*RECAP*.md
+docs/recaps/
