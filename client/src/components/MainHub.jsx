@@ -9,6 +9,7 @@ import TicketModal from './TicketModal.jsx';
 import AdminConsole from './AdminConsole.jsx';
 import DirectMessagePane from './DirectMessagePane.jsx';
 import RainOverlay from './RainOverlay.jsx';
+import OnekoPet from './OnekoPet.jsx';
 import { getProfile } from '../api/profile.js';
 import { getUnreadDmCounts } from '../api/dms.js';
 import { submitBugTicket } from '../api/tickets.js';
@@ -67,6 +68,10 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     });
     const [glassEnabled, setGlassEnabled] = useState(() => localStorage.getItem('loyana_glass') !== 'false');
     const [rainEnabled, setRainEnabled] = useState(() => localStorage.getItem('loyana_rain') === 'true');
+    const [onekoMode, setOnekoMode] = useState(() => {
+        const saved = localStorage.getItem('loyana_oneko');
+        return saved === 'white' || saved === 'black' ? saved : 'off';
+    });
 
 
     const [showCreateRoom, setShowCreateRoom] = useState(false);
@@ -151,6 +156,10 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     useEffect(() => {
         localStorage.setItem('loyana_rain', String(rainEnabled));
     }, [rainEnabled]);
+
+    useEffect(() => {
+        localStorage.setItem('loyana_oneko', onekoMode);
+    }, [onekoMode]);
 
     async function refreshSocialData() {
         try {
@@ -479,6 +488,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     return (
         <div className={`hub-outer ${!activeRoom ? 'hub-with-wallpaper' : ''}`}>
             {glassEnabled && rainEnabled && <RainOverlay theme={palette} />}
+            {onekoMode !== 'off' && <OnekoPet variant={onekoMode} />}
             {/* Top TUI Status Bar */}
             {!activeRoom && (
                 <header className="hub-topbar">
@@ -548,7 +558,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             onClick={() => setMobileRailOpen(false)}
                         />
                     )}
-                    {/* Collapsible Left Sidebar (Slide-out drawer on mobile) */}
+                    {/* Collapsible Left Sidebar */}
                     <aside
                         className={`left-rail ${sidebarExpanded ? 'rail-expanded' : 'rail-collapsed'} ${mobileRailOpen ? 'rail-mobile-open' : ''}`}
                     >
@@ -806,7 +816,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             </div>
                         </div>
 
-                        {/* Docked Admin System (Security Logs | Admin Console | Report Logs) */}
+                        {/* Docked Admin System */}
                         {user.role === 'admin' && showAdminConsole && (
                             <AdminConsole
                                 currentUser={user}
@@ -1052,6 +1062,19 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     <span className="role-pill">
                                         {!glassEnabled ? 'glass off' : rainEnabled ? 'on' : 'off'}
                                     </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`switch-mode-btn settings-action-btn ${onekoMode !== 'off' ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() =>
+                                        setOnekoMode((prev) =>
+                                            prev === 'off' ? 'white' : prev === 'white' ? 'black' : 'off'
+                                        )
+                                    }
+                                    title="Cycle mouse-following cat: off -> white -> black"
+                                >
+                                    <span>oneko</span>
+                                    <span className="role-pill">{onekoMode}</span>
                                 </button>
                             </div>
                         </div>

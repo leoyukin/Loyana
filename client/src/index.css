@@ -3719,6 +3719,20 @@ input[type='range']::-moz-range-thumb {
   z-index: 1;
 }
 
+.oneko-pet {
+  position: fixed;
+  width: 32px;
+  height: 32px;
+  background-image: url('/oneko.gif');
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 10040;
+}
+
+.oneko-pet-black {
+  filter: invert(1) contrast(1.12);
+}
+
 .not-found-card {
   width: min(90vw, 340px);
   padding: 1.75rem 1.4rem;
