@@ -45,7 +45,7 @@ export default function DirectMessagePane({
     const [lightboxImage, setLightboxImage] = useState(null);
     const chatFeedRef = useRef(null);
 
-    // 1. Load conversation history & stickers when active friend changes
+    // Conversation history & stickers 
     useEffect(() => {
         let cancelled = false;
         Promise.all([getDirectMessages(friend.id), getStickers()])
@@ -63,14 +63,14 @@ export default function DirectMessagePane({
         };
     }, [friend.id, showToast]);
 
-    // 2. Auto-scroll chat feed when messages update
+    // Auto-scroll 
     useEffect(() => {
         if (chatFeedRef.current) {
             chatFeedRef.current.scrollTop = chatFeedRef.current.scrollHeight;
         }
     }, [messages]);
 
-    // 3. Live DM socket listeners scoped to this 1-on-1 thread
+    //  Live DM socket 
     useEffect(() => {
         if (!socket) return undefined;
 

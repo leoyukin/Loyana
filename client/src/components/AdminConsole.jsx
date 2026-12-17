@@ -142,7 +142,7 @@ export default function AdminConsole({
                     </div>
                 )}
 
-                {/* TAB 2: ADMIN CONSOLE (INVITES, ROLES, NEKO, ROOM RECOVERY) */}
+                {/* ADMIN CONSOLE */}
                 {activeTab === 'console' && (
                     <div className="admin-console-grid">
                         {/* Invite Generator + Active Invites */}
@@ -381,7 +381,7 @@ export default function AdminConsole({
                     </div>
                 )}
 
-                {/* TAB 3: REPORT LOGS (TICKET SYSTEM) */}
+                {/* REPORT LOGS */}
                 {activeTab === 'reports' && (
                     <div className="admin-log-table">
                         {tickets.length === 0 ? (

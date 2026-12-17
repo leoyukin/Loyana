@@ -18,8 +18,6 @@ export default function TiltCard({
         if (!inner || disabled) return;
         if (window.matchMedia('(hover: none)').matches) return;
 
-        // Measure the stationary outer hitbox so rotating the inner card
-        // never shifts the hit boundary out from under the cursor at the edges!
         const rect = e.currentTarget.getBoundingClientRect();
         const px = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
         const py = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));

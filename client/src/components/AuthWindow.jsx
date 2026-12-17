@@ -2,10 +2,12 @@ import { useState } from "react";
 import { login, register, resetPassword } from "../api/auth.js";
 
 export default function AuthWindow({ onAuthSuccess }) {
-    // 3-mode state machine: 'login' | 'register' | 'reset'
+    // 3-mode state 
+
     const [mode, setMode] = useState('login');
 
     // Form fields
+
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [inviteCode, setInviteCode] = useState('');
@@ -13,6 +15,7 @@ export default function AuthWindow({ onAuthSuccess }) {
     const [password, setPassword] = useState('');
 
     // UI states
+
     const [showPassword, setShowPassword] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
