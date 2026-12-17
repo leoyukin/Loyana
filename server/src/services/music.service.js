@@ -259,9 +259,9 @@ async function resloveMusicQuery(rawUrl) {
 
 export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
     const canUseExtended = role === 'admin' || role === 'trusted';
-    const maxFileSize = canUseExtended ? '80M' : '30M';
+    const maxFileSize = canUseExtended ? '100M' : '30M';
     const maxDurationSec = canUseExtended ? 3600 : 900;
-    const maxDurationLabel = canUseExtended ? '60-minute / 80MB' : '15-minute / 30MB';
+    const maxDurationLabel = canUseExtended ? '60-minute / 100MB' : '15-minute / 30MB';
     const resolved = await resloveMusicQuery(rawUrl);
     await fs.mkdir(musicDir, { recursive: true });
     const stamp = `yt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
