@@ -42,11 +42,11 @@ export async function sendFriendRequest(requesterId, rawUsername) {
         err.status = 409;
         throw err;
     }
-    const [requestId] = await db('friendships').insert({
+    const [{ id: requestId }] = await db('friendships').insert({
         requester_id: requesterId,
         recipient_id: targetUser.id,
         status: 'pending',
-    });
+    }).returning('id');
     return {
         id: requestId,
         recipientUsername: targetUser.username,

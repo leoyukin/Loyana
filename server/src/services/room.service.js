@@ -121,12 +121,12 @@ export async function createRoom(ownerId, { name, avatarUrl, bannerUrl }) {
         err.status = 400;
         throw err;
     }
-    const [roomId] = await db('rooms').insert({
+    const [{ id: roomId }] = await db('rooms').insert({
         name: cleanName,
         owner_id: ownerId,
         avatar_url: avatarUrl || null,
         banner_url: bannerUrl || null,
-    });
+    }).returning('id');
 
     await db('room_members').insert({
         room_id: roomId,
@@ -224,11 +224,11 @@ export async function inviteFriendToRoom(ownerId, roomId, rawUsername) {
         err.status = 400;
         throw err;
     }
-    const [inviteId] = await db('room_members').insert({
+    const [{ id: inviteId }] = await db('room_members').insert({
         room_id: roomId,
         user_id: targetUser.id,
         status: 'pending',
-    });
+    }).returning('id');
     return {
         inviteId,
         roomName: room.name,
@@ -316,13 +316,13 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl, i
         err.status = 400;
         throw err;
     }
-    const [messageId] = await db('messages').insert({
+    const [{ id: messageId }] = await db('messages').insert({
         room_id: roomId,
         sender_id: userId,
         content: cleanContent || null,
         sticker_url: stickerUrl || null,
         image_url: imageUrl || null
-    });
+    }).returning('id');
     return db('messages')
         .join('users', 'messages.sender_id', 'users.id')
         .join('profiles', 'users.id', 'profiles.user_id')
@@ -438,10 +438,10 @@ export async function addSticker(userId, fileUrl) {
         err.status = 400;
         throw err;
     }
-    const [id] = await db('stickers').insert({
+    const [{ id }] = await db('stickers').insert({
         user_id: userId,
         file_url: fileUrl,
-    });
+    }).returning('id');
     return db('stickers')
         .where({ id })
         .select('id', 'file_url as fileUrl', 'created_at as createdAt')

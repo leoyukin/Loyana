@@ -257,7 +257,11 @@ async function resloveMusicQuery(rawUrl) {
 
 }
 
-export async function downloadTrackFromUrl(rawUrl, username) {
+export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
+    const canUseExtended = role === 'admin' || role === 'trusted';
+    const maxFileSize = canUseExtended ? '80M' : '30M';
+    const maxDurationSec = canUseExtended ? 3600 : 900;
+    const maxDurationLabel = canUseExtended ? '60-minute / 80MB' : '15-minute / 30MB';
     const resolved = await resloveMusicQuery(rawUrl);
     await fs.mkdir(musicDir, { recursive: true });
     const stamp = `yt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
@@ -269,8 +273,8 @@ export async function downloadTrackFromUrl(rawUrl, username) {
             [
                 '--no-playlist',
                 '--js-runtimes', `node:${process.execPath}`,
-                '--max-filesize', '30M',
-                '--match-filter', 'duration <= 900',
+                '--max-filesize', maxFileSize,
+                '--match-filter', `duration <= ${maxDurationSec}`,
                 '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
                 '--no-warnings',
                 '--no-simulate',
@@ -282,7 +286,7 @@ export async function downloadTrackFromUrl(rawUrl, username) {
         ));
     } catch (err) {
         console.error('yt-dlp failed:', err.stderr || err.message);
-        const outErr = new Error('Could not extract audio (check link or 15-min limit)');
+        const outErr = new Error(`Could not extract audio (check link or ${maxDurationLabel} limit)`);
         outErr.status = 400;
         throw outErr;
     }
@@ -293,7 +297,7 @@ export async function downloadTrackFromUrl(rawUrl, username) {
     const files = await fs.readdir(musicDir);
     const savedFile = files.find((f) => f.startsWith(`${stamp}.`));
     if (!savedFile) {
-        const err = new Error('Track exceeds the 15-minute / 30MB limit');
+        const err = new Error(`Track exceeds the ${maxDurationLabel} limit`);
         err.status = 400;
         throw err;
     }

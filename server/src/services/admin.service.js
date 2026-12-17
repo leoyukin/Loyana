@@ -114,7 +114,7 @@ export async function createInviteCode(adminId, { code, targetRole = 'member', m
     const expiresAt = permanent
         ? '9999-12-31T23:59:59.000Z'
         : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-    const [id] = await db('invite_codes').insert({
+    const [{ id }] = await db('invite_codes').insert({
         code: finalCode,
         target_role: targetRole,
         created_by: adminId,
@@ -123,7 +123,7 @@ export async function createInviteCode(adminId, { code, targetRole = 'member', m
         never_expires: permanent,
         is_revoked: false,
         expires_at: expiresAt,
-    });
+    }).returning('id');
     const invites = await listInviteCodes();
     return invites.find((i) => i.id === id);
 }

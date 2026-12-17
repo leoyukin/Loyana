@@ -126,6 +126,7 @@ export default function RoomSuite({
     const [showRoomSettings, setShowRoomSettings] = useState(false);
     const [showAudioSettings, setShowAudioSettings] = useState(false);
     const [streamingMinimized, setStreamingMinimized] = useState(true);
+    const [currentStreamMinimized, setCurrentStreamMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     const chatFeedRef = useRef(null);
@@ -558,44 +559,58 @@ export default function RoomSuite({
                     </div>
                     {localStream && (
                         <div className="suite-box">
-                            <div className="suite-section-title">Currently streaming:</div>
+                            <div className="suite-collapse-header">
+                                <span className="suite-collapse-title">Currently streaming</span>
+                                <button
+                                    type="button"
+                                    className="macos-min-btn"
+                                    onClick={() => setCurrentStreamMinimized((prev) => !prev)}
+                                    title={currentStreamMinimized ? 'Expand stream controls' : 'Minimize stream controls'}
+                                >
+                                    {currentStreamMinimized ? '+' : '−'}
+                                </button>
+                            </div>
                             <div className="suite-stream-label-text" title={streamLabel}>
                                 {streamLabel}
                             </div>
-                            <div className="suite-fps-group">
-                                {[15, 30, 60].map((val) => (
+                            {!currentStreamMinimized && (
+                                <>
+                                    <div className="suite-fps-group">
+                                        {[15, 30, 60].map((val) => (
+                                            <button
+                                                key={val}
+                                                type="button"
+                                                className={`switch-mode-btn suite-fps-btn ${fps === val ? 'icon-box-btn-active' : ''}`}
+                                                onClick={() => changeFps(val)}
+                                            >
+                                                {val}fps
+                                            </button>
+                                        ))}
+                                    </div>
                                     <button
-                                        key={val}
                                         type="button"
-                                        className={`switch-mode-btn suite-fps-btn ${fps === val ? 'icon-box-btn-active' : ''}`}
-                                        onClick={() => changeFps(val)}
+                                        className="switch-mode-btn suite-channel-btn"
+                                        onClick={changeStreamSource}
                                     >
-                                        {val}fps
+                                        change stream
                                     </button>
-                                ))}
-                            </div>
-                            <button
-                                type="button"
-                                className="switch-mode-btn suite-channel-btn"
-                                onClick={changeStreamSource}
-                            >
-                                change stream
-                            </button>
 
-                            <button
-                                type="button"
-                                className={`switch-mode-btn suite-channel-btn ${streamLowPower ? 'icon-box-btn-active' : ''}`}
-                                onClick={toggleStreamLowPower}
-                            >
-                                {streamLowPower ? 'low power: on' : 'low power mode'}
-                            </button>
-                            <button
-                                type="button"
-                                className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
-                                onClick={() => setHidePreview((prev) => !prev)}
-                            >
-                                {hidePreview ? 'show preview' : 'hide preview'}
-                            </button>
+                                    <button
+                                        type="button"
+                                        className={`switch-mode-btn suite-channel-btn ${streamLowPower ? 'icon-box-btn-active' : ''}`}
+                                        onClick={toggleStreamLowPower}
+                                    >
+                                        {streamLowPower ? 'low power: on' : 'low power mode'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`switch-mode-btn suite-channel-btn ${hidePreview ? 'icon-box-btn-active' : ''}`}
+                                        onClick={() => setHidePreview((prev) => !prev)}
+                                    >
+                                        {hidePreview ? 'show preview' : 'hide preview'}
+                                    </button>
+                                </>
+                            )}
                         </div>
                     )}
                     {amIObsStreamer && (
@@ -994,80 +1009,86 @@ export default function RoomSuite({
                     </button>
                 </div>
                 <div className="suite-chat-feed" ref={chatFeedRef}>
-                    {messages.map((msg, idx) => {
-                        const dateLabel = formatDateLabel(msg.createdAt);
-                        const prevLabel = idx > 0 ? formatDateLabel(messages[idx - 1].createdAt) : null;
-                        const showDivider = dateLabel !== prevLabel;
-                        const isMine = msg.senderId === user.id;
-                        const isGhost = Boolean(msg.deletedAt);
-                        const isMediaOnly = Boolean((msg.stickerUrl || msg.imageUrl) && !msg.content);
-                        return (
-                            <div key={msg.id}>
-                                {showDivider && (
-                                    <div className="suite-date-divider">
-                                        <span>{dateLabel}</span>
-                                    </div>
-                                )}
-                                <div className={`suite-msg-group ${isMine ? 'suite-msg-mine' : 'suite-msg-theirs'}`}>
-                                    <div className="suite-msg-meta">
-                                        {isMine ? (
-                                            <>
-                                                <span>{formatTime(msg.createdAt)}</span>
-                                                <b>{msg.username}</b>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <b>{msg.username}</b>
-                                                <span>{formatTime(msg.createdAt)}</span>
-                                            </>
-                                        )}
-                                    </div>
-                                    {isGhost ? (
-                                        <div className="suite-msg-ghost">
-                                            <span>something was here</span>
-                                            <GhostIcon />
-                                        </div>
-                                    ) : (
-                                        <div
-                                            className={`${isMediaOnly ? 'suite-msg-bubble-media' : 'suite-msg-bubble'} suite-msg-wrap`}
-                                        >
-                                            {isMine && deleteMode && (
-                                                <button
-                                                    type="button"
-                                                    className="sticker-del-btn suite-msg-del-btn"
-                                                    onClick={() => handleDeleteMessage(msg.id)}
-                                                    title="Delete message"
-                                                >
-                                                    ×
-                                                </button>
-                                            )}
-                                            {msg.stickerUrl && (
-                                                <img
-                                                    src={msg.stickerUrl}
-                                                    alt="sticker"
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="suite-msg-sticker"
-                                                />
-                                            )}
-                                            {msg.imageUrl && (
-                                                <img
-                                                    src={msg.imageUrl}
-                                                    alt="attachment"
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="suite-msg-image clickable"
-                                                    onClick={() => setLightboxImage(msg.imageUrl)}
-                                                    title="Click to view full image"
-                                                />
-                                            )}
-                                            {msg.content && <div className="suite-msg-text">{msg.content}</div>}
+                    {messages.length === 0 ? (
+                        <div className="dm-empty-hint">
+                            no messages in {room.name} yet —
+                        </div>
+                    ) : (
+                        messages.map((msg, idx) => {
+                            const dateLabel = formatDateLabel(msg.createdAt);
+                            const prevLabel = idx > 0 ? formatDateLabel(messages[idx - 1].createdAt) : null;
+                            const showDivider = dateLabel !== prevLabel;
+                            const isMine = msg.senderId === user.id;
+                            const isGhost = Boolean(msg.deletedAt);
+                            const isMediaOnly = Boolean((msg.stickerUrl || msg.imageUrl) && !msg.content);
+                            return (
+                                <div key={msg.id}>
+                                    {showDivider && (
+                                        <div className="suite-date-divider">
+                                            <span>{dateLabel}</span>
                                         </div>
                                     )}
+                                    <div className={`suite-msg-group ${isMine ? 'suite-msg-mine' : 'suite-msg-theirs'}`}>
+                                        <div className="suite-msg-meta">
+                                            {isMine ? (
+                                                <>
+                                                    <span>{formatTime(msg.createdAt)}</span>
+                                                    <b>{msg.username}</b>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <b>{msg.username}</b>
+                                                    <span>{formatTime(msg.createdAt)}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        {isGhost ? (
+                                            <div className="suite-msg-ghost">
+                                                <span>something was here</span>
+                                                <GhostIcon />
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className={`${isMediaOnly ? 'suite-msg-bubble-media' : 'suite-msg-bubble'} suite-msg-wrap`}
+                                            >
+                                                {isMine && deleteMode && (
+                                                    <button
+                                                        type="button"
+                                                        className="sticker-del-btn suite-msg-del-btn"
+                                                        onClick={() => handleDeleteMessage(msg.id)}
+                                                        title="Delete message"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                )}
+                                                {msg.stickerUrl && (
+                                                    <img
+                                                        src={msg.stickerUrl}
+                                                        alt="sticker"
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                        className="suite-msg-sticker"
+                                                    />
+                                                )}
+                                                {msg.imageUrl && (
+                                                    <img
+                                                        src={msg.imageUrl}
+                                                        alt="attachment"
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                        className="suite-msg-image clickable"
+                                                        onClick={() => setLightboxImage(msg.imageUrl)}
+                                                        title="Click to view full image"
+                                                    />
+                                                )}
+                                                {msg.content && <div className="suite-msg-text">{msg.content}</div>}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        );
-                    })}
+                            );
+                        })
+                    )}
                 </div>
                 {/* Chat Input Bar */}
                 <div className="suite-chat-footer-wrap">

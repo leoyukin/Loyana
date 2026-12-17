@@ -13,11 +13,11 @@ export async function createTicket(userId, { subject, description }) {
         err.status = 400;
         throw err;
     }
-    const [id] = await db('tickets').insert({
+    const [{ id }] = await db('tickets').insert({
         user_id: userId,
         subject: cleanSubject,
         description: cleanDesc,
-    });
+    }).returning('id');
 
     return db('tickets').where({ id }).first();
 }

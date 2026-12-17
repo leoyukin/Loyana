@@ -133,8 +133,8 @@ export default function AdminConsole({
                                     <span className={a.success ? 'audit-ok' : 'audit-fail'}>
                                         {a.success ? '[OK]  ' : '[FAIL]'}
                                     </span>
-                                    <span className="admin-log-main">{a.email_attempted}</span>
-                                    <span className="text-muted">ip: {a.ip}</span>
+                                    <span className="admin-log-main" title={a.email_attempted}>{a.email_attempted}</span>
+                                    <span className="text-muted admin-log-ip" title={a.ip}>ip: {a.ip}</span>
                                     <span className="text-muted">#{a.id}</span>
                                 </div>
                             ))
@@ -343,38 +343,38 @@ export default function AdminConsole({
                                     </div>
                                 ))}
 
-                                {deletedRooms.length > 0 && (
-                                    <>
-                                        <div className="admin-subpane-title admin-mt">// deleted_rooms (1h recovery)</div>
-                                        {deletedRooms.map((r) => (
-                                            <div key={r.id} className="admin-list-item">
-                                                <div>
-                                                    <div className="admin-code-text">{r.name}</div>
-                                                    <div className="server-telemetry">by @{r.ownerUsername}</div>
-                                                </div>
-                                                <div className="notif-actions">
-                                                    {onRestoreRoom && (
-                                                        <button
-                                                            type="button"
-                                                            className="tui-mini-btn"
-                                                            onClick={() => onRestoreRoom(r.id)}
-                                                        >
-                                                            [restore]
-                                                        </button>
-                                                    )}
-                                                    {onPurgeRoom && (
-                                                        <button
-                                                            type="button"
-                                                            className="tui-mini-btn tui-danger"
-                                                            onClick={() => onPurgeRoom(r.id)}
-                                                        >
-                                                            [purge]
-                                                        </button>
-                                                    )}
-                                                </div>
+                                <div className="admin-subpane-title admin-mt">// deleted_rooms (1h recovery)</div>
+                                {deletedRooms.length === 0 ? (
+                                    <div className="admin-empty">no deleted rooms in recovery window.</div>
+                                ) : (
+                                    deletedRooms.map((r) => (
+                                        <div key={r.id} className="admin-list-item">
+                                            <div>
+                                                <div className="admin-code-text">{r.name}</div>
+                                                <div className="server-telemetry">by @{r.ownerUsername}</div>
                                             </div>
-                                        ))}
-                                    </>
+                                            <div className="notif-actions">
+                                                {onRestoreRoom && (
+                                                    <button
+                                                        type="button"
+                                                        className="tui-mini-btn"
+                                                        onClick={() => onRestoreRoom(r.id)}
+                                                    >
+                                                        [restore]
+                                                    </button>
+                                                )}
+                                                {onPurgeRoom && (
+                                                    <button
+                                                        type="button"
+                                                        className="tui-mini-btn tui-danger"
+                                                        onClick={() => onPurgeRoom(r.id)}
+                                                    >
+                                                        [purge]
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))
                                 )}
                             </div>
                         </div>

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: loyana_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${PG_USER:-loyana}"
+      POSTGRES_PASSWORD: "${PG_PASSWORD:-loyanadev}"
+      POSTGRES_DB: "${PG_DB:-loyana}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - loyana_pg_data:/var/lib/postgresql/data
+
+volumes:
+  loyana_pg_data:

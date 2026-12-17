@@ -118,13 +118,13 @@ export async function createDirectMessage(senderId, recipientId, { content, stic
             throw err;
         }
 
-        const [messageId] = await db('direct_messages').insert({
+        const [{ id: messageId }] = await db('direct_messages').insert({
             sender_id: senderId,
             recipient_id: recipientId,
             content: cleanContent || null,
             sticker_url: stickerUrl || null,
             image_url: imageUrl || null,
-        });
+        }).returning('id');
 
         const row = await db('direct_messages')
             .join('users', 'direct_messages.sender_id', 'users.id')

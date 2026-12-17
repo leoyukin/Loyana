@@ -14,7 +14,8 @@ function sanitizeUser(user) {
 
 export async function registerUser({ email, username, password, inviteCode }) {
     // Checking the invite code
-    const invite = await db('invite_codes').where({ code: inviteCode }).first();
+    const cleanInvite = inviteCode.trim()
+    const invite = await db('invite_codes').where({ code: cleanInvite }).first();
 
     if (!invite) {
         const err = new Error('Invalid invite code');
@@ -58,12 +59,12 @@ export async function registerUser({ email, username, password, inviteCode }) {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // New user with role
-    const [userId] = await db('users').insert({
+    const [{ id: userId }] = await db('users').insert({
         email,
         username,
         password_hash: passwordHash,
         role: invite.target_role,
-    });
+    }).returning('id');
 
     // Defualt profile
     await db('profiles').insert({

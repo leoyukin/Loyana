@@ -23,10 +23,10 @@ async function cropImageFile(file, zoom, posX, posY, outW, outH) {
         img.src = URL.createObjectURL(file);
     });
 }
-export default function ProfileModal({ profileUser, status, canEdit, onClose, onLogout, onProfileSaved }) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [displayName, setDisplayName] = useState('');
-    const [bio, setBio] = useState('');
+export default function ProfileModal({ profileUser, canEdit, initialEdit = false, onClose, onLogout, onProfileSaved }) {
+    const [isEditing, setIsEditing] = useState(Boolean(initialEdit));
+    const [displayName, setDisplayName] = useState(profileUser?.displayName || profileUser?.username || '');
+    const [bio, setBio] = useState(profileUser?.bio || '');
     const [avatarFile, setAvatarFile] = useState(null);
     const [bannerFile, setBannerFile] = useState(null);
     const [avatarPreview, setAvatarPreview] = useState(null);
@@ -145,7 +145,7 @@ export default function ProfileModal({ profileUser, status, canEdit, onClose, on
                 <div className="modal-body">
                     <div className="modal-identity-row">
                         <label
-                            className={`room-icon-overlap modal-avatar ring ring-${status} ${isEditing ? 'clickable' : ''}`}
+                            className={`room-icon-overlap modal-avatar ${isEditing ? 'clickable' : ''}`}
                             title={isEditing ? 'Click to choose new PFP' : undefined}
                         >
                             {activeAvatarUrl ? (

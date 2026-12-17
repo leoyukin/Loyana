@@ -50,10 +50,12 @@ function audiofileFilter(req, file, cb) {
 
 }
 
-const audioUpload = multer({ storage: audioStorage, fileFilter: audiofileFilter, limits: { fileSize: 25 * 1024 * 1024 } });
+const memberAudioUpload = multer({ storage: audioStorage, fileFilter: audiofileFilter, limits: { fileSize: 25 * 1024 * 1024 } });
+const extendedAudioUpload = multer({ storage: audioStorage, fileFilter: audiofileFilter, limits: { fileSize: 80 * 1024 * 1024 } });
 
 export function uploadMusicMedia(req, res, next) {
-    const handler = audioUpload.single('music');
+    const canUploadLong = req.user?.role === 'admin' || req.user?.role === 'trusted';
+    const handler = (canUploadLong ? extendedAudioUpload : memberAudioUpload).single('music');
     handler(req, res, (err) => {
         if (err) {
             return res.status(err.status || 400).json({ error: err.message });

@@ -220,7 +220,7 @@ export async function queueRoomMusicLink(req, res) {
 
         await roomService.verifyRoomMember(req.user.id, roomId);
 
-        const track = await musicService.downloadTrackFromUrl(rawUrl, req.user.username);
+        const track = await musicService.downloadTrackFromUrl(rawUrl, req.user.username, req.user.role);
 
         const jukebox = await musicService.enqueueTrack(roomId, track);
 

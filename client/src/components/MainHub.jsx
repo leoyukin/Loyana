@@ -60,6 +60,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [showCreateRoom, setShowCreateRoom] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
     const [showTicketModal, setShowTicketModal] = useState(false);
+    const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [showAdminConsole, setShowAdminConsole] = useState(user.role === 'admin');
     const [selectedProfile, setSelectedProfile] = useState(null);
     const [canEditModal, setCanEditModal] = useState(false);
@@ -470,7 +471,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             <MenuIcon size={16} />
                         </button>
                         <div className="top-pill top-pill-flush">
-                            ● loyana // <span className="main_hub">main_hub</span>
+                            ● loyana /<span className="main_hub">/ main_hub</span>
                             <LoadingDots />
                         </div>
                         <span className="version-pill">{APP_VERSION}</span>
@@ -617,13 +618,12 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             <div className="rail-action-row">
                                 <button
                                     type="button"
-                                    className="icon-box-btn"
+                                    className={`icon-box-btn ${showSettingsModal ? 'icon-box-btn-active' : ''}`}
                                     onClick={() => {
-                                        setCanEditModal(true);
-                                        setSelectedProfile(myProfile);
+                                        setShowSettingsModal(true);
                                         setMobileRailOpen(false);
                                     }}
-                                    title="Settings & Edit Profile"
+                                    title="Settings"
                                 >
                                     <SettingsIcon size={16} />
                                 </button>
@@ -660,7 +660,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             <div className="rail-identity">
                                 <button
                                     type="button"
-                                    className={`avatar-circle rail-self-pfp ring ring-${myLiveStatus}`}
+                                    className="avatar-circle rail-self-pfp"
                                     onClick={() => {
                                         setCanEditModal(false);
                                         setSelectedProfile(myProfile);
@@ -953,12 +953,70 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                 </div>
             )}
 
+            {/* Settings Modal */}
+            {showSettingsModal && (
+                <div className="modal-backdrop" onClick={() => setShowSettingsModal(false)}>
+                    <div className="tui-modal suite-settings-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="notif-header">
+                            <span className="hub-badge">// settings</span>
+                            <button
+                                type="button"
+                                className="icon-box-btn suite-close-btn"
+                                onClick={() => setShowSettingsModal(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div className="settings-account-card">
+                            <div className="avatar-circle friend-avatar">
+                                {myProfile.avatarUrl ? (
+                                    <img src={myProfile.avatarUrl} alt="" className="avatar-img" />
+                                ) : (
+                                    userInitials
+                                )}
+                            </div>
+                            <div className="settings-account-meta">
+                                <div className="room-title">{myProfile.displayName || user.username}</div>
+                                <div className="server-telemetry">
+                                    @{user.username} · <span className="role-pill">{user.role}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="settings-action-list">
+                            <button
+                                type="button"
+                                className="switch-mode-btn settings-action-btn"
+                                onClick={() => {
+                                    setShowSettingsModal(false);
+                                    setCanEditModal(true);
+                                    setSelectedProfile(myProfile);
+                                }}
+                            >
+                                <span>edit profile</span>
+                                <span className="server-telemetry">avatar, banner, bio</span>
+                            </button>
+                            <button
+                                type="button"
+                                className="switch-mode-btn settings-action-btn suite-delete-btn"
+                                onClick={() => {
+                                    setShowSettingsModal(false);
+                                    handleLogout();
+                                }}
+                            >
+                                <span>logout</span>
+                                <span className="server-telemetry">end current session</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Profile Popover Modal */}
             <ProfileModal
                 key={selectedProfile ? `${selectedProfile.id}-${canEditModal}` : 'closed'}
                 profileUser={selectedProfile}
-                status={getStatus(selectedProfile)}
                 canEdit={canEditModal}
+                initialEdit={canEditModal}
                 onClose={() => setSelectedProfile(null)}
                 onLogout={handleLogout}
                 onProfileSaved={(updated) => {
