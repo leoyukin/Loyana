@@ -41,9 +41,9 @@ export async function updateUserProfile(userId, { displayName, bio, avatarUrl, b
     if (bio !== undefined) updates.bio = bio.trim();
     if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
     if (bannerUrl !== undefined) updates.banner_url = bannerUrl;
-    // 2. Save the new URLs to SQLite
+
     await db('profiles').where({ user_id: userId }).update(updates);
-    // 3. Delete old files from disk if they were replaced!
+
     if (avatarUrl && currentProfile?.avatar_url && currentProfile.avatar_url !== avatarUrl) {
         await deleteOldUpload(currentProfile.avatar_url);
     }

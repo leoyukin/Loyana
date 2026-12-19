@@ -234,3 +234,37 @@ export async function queueRoomMusicLink(req, res) {
     }
 
 }
+
+export async function editRoom(req, res) {
+    try {
+        const roomId = Number(req.params.id);
+        const name = req.body?.name;
+        const avatarUrl = req.files?.avatar?.[0] ? `/uploads/${req.files.avatar[0].filename}` : undefined;
+        const bannerUrl = req.files?.banner?.[0] ? `/uploads/${req.files.banner[0].filename}` : undefined;
+
+        const room = await roomService.updateRoomDetails(req.user.id, roomId, { name, avatarUrl, bannerUrl });
+        emitToRoom(roomId, 'room:updated', room);
+        return res.status(200).json({ room });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function transferRoomOwnership(req, res) {
+    try {
+        const roomId = Number(req.params.id);
+        const newOwnerId = Number(req.body?.newOwnerId);
+
+        const result = await roomService.transferRoomOwnership(req.user.id, roomId, newOwnerId);
+        emitToRoom(roomId, 'room:updated', {
+            id: roomId,
+            ownerId: result.ownerId
+        });
+
+        return res.status(200).json(result);
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
