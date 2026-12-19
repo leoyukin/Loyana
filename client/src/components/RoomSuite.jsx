@@ -11,6 +11,7 @@ import {
     uploadChatImage,
     resetRoomStreamKey,
 } from '../api/rooms.js';
+import { updateThought } from '../api/profile.js';
 import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
 import MusicCapsule from './MusicCapsule.jsx';
@@ -129,6 +130,16 @@ export default function RoomSuite({
     const [currentStreamMinimized, setCurrentStreamMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
+    const [thoughtsByUser, setThoughtsByUser] = useState(() => {
+        const init = {};
+        for (const m of room.members || []) {
+            if (m?.thoughtText) init[m.id] = m.thoughtText;
+        }
+        return init;
+    });
+    const [editingThought, setEditingThought] = useState(false);
+    const [thoughtDraft, setThoughtDraft] = useState('');
+    const [savingThought, setSavingThought] = useState(false);
     const chatFeedRef = useRef(null);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
@@ -261,6 +272,13 @@ export default function RoomSuite({
                     setRoomBgUrl(payload.bgUrl || null);
                 }
             }
+            function handleProfileThought(payload) {
+                if (!payload?.userId) return;
+                setThoughtsByUser((prev) => ({
+                    ...prev,
+                    [payload.userId]: payload.thoughtText || null,
+                }));
+            }
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
             socket.on('room:notice', handleRoomNotice);
@@ -268,6 +286,7 @@ export default function RoomSuite({
             socket.on('room:error', handleRoomError);
             socket.on('chat:message_deleted', handleMessageDeleted);
             socket.on('room:bg_updated', handleRoomBgUpdated);
+            socket.on('profile:thought', handleProfileThought);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
@@ -278,6 +297,7 @@ export default function RoomSuite({
                 socket.off('room:error', handleRoomError);
                 socket.off('chat:message_deleted', handleMessageDeleted);
                 socket.off('room:bg_updated', handleRoomBgUpdated);
+                socket.off('profile:thought', handleProfileThought);
             };
         }
         return () => {
@@ -350,6 +370,19 @@ export default function RoomSuite({
     function handleDeleteMessage(messageId) {
         if (!socket) return;
         socket.emit('chat:delete', { messageId });
+    }
+
+    async function handleSaveThought(nextText) {
+        setSavingThought(true);
+        try {
+            const data = await updateThought(nextText);
+            setThoughtsByUser((prev) => ({ ...prev, [user.id]: data.thoughtText || null }));
+            setEditingThought(false);
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setSavingThought(false);
+        }
     }
 
     async function toggleFullscreen() {
@@ -966,22 +999,100 @@ export default function RoomSuite({
                                     ? myStatus
                                     : activeMember?.status || (isPresent ? 'online' : 'offline');
                             const isBreathing = isPresent && memberStatus === 'away';
+                            const isMe = member && member.id === user.id;
+                            const sideClass = idx === 0 ? 'thought-side-left' : 'thought-side-right';
+                            const memberThought = member
+                                ? (member.id in thoughtsByUser ? thoughtsByUser[member.id] : member.thoughtText)
+                                : null;
                             return (
-                                <button
-                                    key={member ? member.id : `empty-${idx}`}
-                                    type="button"
-                                    disabled={!member}
-                                    className={`avatar-circle suite-stage-pfp ${isPresent ? `ring ring-${memberStatus}` : 'suite-pfp-offline'
-                                        } ${isBreathing ? 'pfp-breathing' : ''}`}
-                                    onClick={() => member && onOpenProfile(member)}
-                                    title={member ? `@${member.username} (${memberStatus})` : 'Invite a friend to fill slot 2'}
-                                >
-                                    {member ? (
-                                        <img src={member.avatarUrl || '/default-avatar.svg'} alt="" className="avatar-img" />
-                                    ) : (
-                                        '?'
+                                <div key={member ? member.id : `empty-${idx}`} className="stage-pfp-slot">
+                                    {member && (memberThought || isMe) && (
+                                        isMe ? (
+                                            <button
+                                                type="button"
+                                                className={`thought-bubble ${sideClass} clickable ${!memberThought ? 'thought-bubble-empty' : ''}`}
+                                                onClick={() => {
+                                                    setThoughtDraft(memberThought || '');
+                                                    setEditingThought((prev) => !prev);
+                                                }}
+                                                title={memberThought ? 'Click to edit your thought' : 'Add your thought'}
+                                            >
+                                                {memberThought ? (
+                                                    <>
+                                                        <svg className="thought-cloud-svg" viewBox="0 0 180 72" preserveAspectRatio="none" aria-hidden="true">
+                                                            <path d="M38 56 H142 C158 56 170 46 170 34 C170 23 160 14 147 14 C143 6 132 2 120 4 C112 0 98 0 88 5 C77 0 62 2 55 11 C40 9 26 17 24 29 C14 31 10 38 12 46 C14 52 24 56 38 56 Z" />
+                                                        </svg>
+                                                        <span className="thought-bubble-text">{memberThought}</span>
+                                                    </>
+                                                ) : (
+                                                    <span className="thought-plus">+</span>
+                                                )}
+                                            </button>
+                                        ) : (
+                                            <div className={`thought-bubble ${sideClass}`} title={memberThought}>
+                                                <svg className="thought-cloud-svg" viewBox="0 0 180 72" preserveAspectRatio="none" aria-hidden="true">
+                                                    <path d="M38 56 H142 C158 56 170 46 170 34 C170 23 160 14 147 14 C143 6 132 2 120 4 C112 0 98 0 88 5 C77 0 62 2 55 11 C40 9 26 17 24 29 C14 31 10 38 12 46 C14 52 24 56 38 56 Z" />
+                                                </svg>
+                                                <span className="thought-bubble-text">{memberThought}</span>
+                                            </div>
+                                        )
                                     )}
-                                </button>
+                                    {isMe && editingThought && (
+                                        <form
+                                            className={`thought-editor-popover ${sideClass}`}
+                                            onSubmit={(e) => {
+                                                e.preventDefault();
+                                                handleSaveThought(thoughtDraft);
+                                            }}
+                                        >
+                                            <input
+                                                type="text"
+                                                className="retro-input thought-editor-input"
+                                                maxLength={60}
+                                                value={thoughtDraft}
+                                                onChange={(e) => setThoughtDraft(e.target.value)}
+                                                placeholder="your thought"
+                                                autoFocus
+                                            />
+                                            <div className="thought-editor-actions">
+                                                <span className="server-telemetry">{thoughtDraft.length}/60</span>
+                                                <div className="notif-actions">
+                                                    {memberThought && (
+                                                        <button
+                                                            type="button"
+                                                            className="tui-mini-btn tui-danger"
+                                                            disabled={savingThought}
+                                                            onClick={() => handleSaveThought('')}
+                                                        >
+                                                            [clear]
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="submit"
+                                                        className="tui-mini-btn"
+                                                        disabled={savingThought}
+                                                    >
+                                                        {savingThought ? '...' : '[save]'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </form>
+                                    )}
+                                    <button
+                                        type="button"
+                                        disabled={!member}
+                                        className={`avatar-circle suite-stage-pfp ${isPresent ? `ring ring-${memberStatus}` : 'suite-pfp-offline'
+                                            } ${isBreathing ? 'pfp-breathing' : ''}`}
+                                        onClick={() => member && onOpenProfile(member)}
+                                        title={member ? `@${member.username} (${memberStatus})` : 'Invite a friend to fill slot 2'}
+                                    >
+                                        {member ? (
+                                            <img src={member.avatarUrl || '/default-avatar.svg'} alt="" className="avatar-img" />
+                                        ) : (
+                                            '?'
+                                        )}
+                                    </button>
+                                </div>
                             );
                         })}
                     </div>

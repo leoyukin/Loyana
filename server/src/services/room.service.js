@@ -80,7 +80,8 @@ export async function listUserRooms(userId) {
             'profiles.display_name as displayName',
             'profiles.bio',
             'profiles.avatar_url as avatarUrl',
-            'profiles.banner_url as bannerUrl'
+            'profiles.banner_url as bannerUrl',
+            'profiles.thought_text as thoughtText',
         );
     return rooms.map((room) => {
         const members = allMembers

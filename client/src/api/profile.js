@@ -21,3 +21,12 @@ export async function updateProfile(formData) {
     return handleResponse(res);
 
 }
+
+export async function updateThought(thoughtText) {
+    const res = await fetch('/api/profile/thought', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thoughtText }),
+    });
+    return handleResponse(res);
+}

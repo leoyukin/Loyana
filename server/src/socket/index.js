@@ -448,6 +448,21 @@ export function setRoomObsLive(roomId, publisher) {
     emitToRoom(numericId, 'room:notice', { message: `@${publisher.username} went live via OBS` });
 }
 
+export function broadcastUserThought(userId, thoughtText) {
+    if (!ioInstance) return;
+    const targetId = Number(userId);
+    for (const [roomId, state] of liveRooms.entries()) {
+        const entry = state.users.get(targetId);
+        if (entry) {
+            entry.thoughtText = thoughtText || null;
+        }
+        ioInstance.to(`room:${roomId}`).emit('profile:thought', {
+            userId: targetId,
+            thoughtText: thoughtText || null,
+        });
+    }
+}
+
 export function clearRoomObsLive(roomId) {
     const numericId = Number(roomId);
     const state = liveRooms.get(numericId);

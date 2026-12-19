@@ -1,4 +1,5 @@
 import * as profileService from '../services/profile.service.js';
+import { broadcastUserThought } from '../socket/index.js';
 
 export async function getProfile(req, res) {
     const { username } = req.params;
@@ -28,6 +29,17 @@ export async function updateMyProfile(req, res) {
         });
 
         return res.status(200).json({ profile });
+    } catch (err) {
+        return res.status(err.status || 500).json({ error: err.message });
+    }
+
+}
+
+export async function updateMyThought(req, res) {
+    try {
+        const result = await profileService.updateUserThought(req.user.id, req.body?.thoughtText);
+        broadcastUserThought(req.user.id, result.thoughtText);
+        return res.status(200).json(result);
     } catch (err) {
         return res.status(err.status || 500).json({ error: err.message });
     }
