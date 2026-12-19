@@ -15,6 +15,8 @@ import {
     getRoomMessages,
     softDeleteMessage,
     listUserRooms,
+    updateRoomDetails,
+    transferRoomOwnership,
 } from '../src/services/room.service.js';
 
 const uploadDir = path.resolve('uploads');
@@ -136,6 +138,58 @@ describe('Room Suite v2 — Shared Backgrounds, Chat Images & Disk Cleanup', () 
         const row = await db('messages').where({ id: msg.id }).first();
         expect(row.image_url).toBeNull();
         expect(row.deleted_at).not.toBeNull();
+    });
+
+    it('lets room owner edit name/avatar/banner (deleting old files) and transfer ownership to an accepted member', async () => {
+        const suffix = Date.now();
+        const av1 = await makeDummyUpload(`room-av-1-${suffix}.png`);
+        const av2 = await makeDummyUpload(`room-av-2-${suffix}.png`);
+        const bn1 = await makeDummyUpload(`room-bn-1-${suffix}.png`);
+        const bn2 = await makeDummyUpload(`room-bn-2-${suffix}.png`);
+        const guestAv = await makeDummyUpload(`room-av-guest-${suffix}.png`);
+
+        // Non-owner blocked with 403 and uploaded file cleaned up
+        await expect(
+            updateRoomDetails(guest.id, room.id, { name: 'Hacked', avatarUrl: guestAv })
+        ).rejects.toMatchObject({ status: 403 });
+        expect(await fileExists(guestAv)).toBe(false);
+
+        // Owner sets initial avatar + banner + renamed room
+        const firstEdit = await updateRoomDetails(admin.id, room.id, {
+            name: 'Midnight Den',
+            avatarUrl: av1,
+            bannerUrl: bn1,
+        });
+        expect(firstEdit.name).toBe('Midnight Den');
+        expect(firstEdit.avatarUrl).toBe(av1);
+        expect(firstEdit.bannerUrl).toBe(bn1);
+
+        // Owner replaces avatar + banner -> old files deleted off disk
+        const secondEdit = await updateRoomDetails(admin.id, room.id, {
+            avatarUrl: av2,
+            bannerUrl: bn2,
+        });
+        expect(secondEdit.avatarUrl).toBe(av2);
+        expect(secondEdit.bannerUrl).toBe(bn2);
+        expect(await fileExists(av1)).toBe(false);
+        expect(await fileExists(bn1)).toBe(false);
+        expect(await fileExists(av2)).toBe(true);
+        expect(await fileExists(bn2)).toBe(true);
+
+        // Cannot transfer ownership to outsider
+        await expect(transferRoomOwnership(admin.id, room.id, outsider.id)).rejects.toMatchObject({
+            status: 400,
+        });
+
+        // Transfer to accepted guest -> guest is now owner, old owner loses edit permission
+        const transferred = await transferRoomOwnership(admin.id, room.id, guest.id);
+        expect(transferred).toEqual({ roomId: room.id, ownerId: guest.id });
+        await expect(updateRoomDetails(admin.id, room.id, { name: 'No Longer Mine' })).rejects.toMatchObject({
+            status: 403,
+        });
+
+        // Transfer back to admin so the purge test below still owns the room
+        await transferRoomOwnership(guest.id, room.id, admin.id);
     });
 
     it('purges both room bg_url and remaining message image_url files before deleting a room', async () => {

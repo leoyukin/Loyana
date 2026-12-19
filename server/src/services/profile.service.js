@@ -32,16 +32,16 @@ export async function getProfileByUsername(username) {
     return row || null;
 }
 export async function updateUserProfile(userId, { displayName, bio, avatarUrl, bannerUrl }) {
-    // 1. Read the current profile row BEFORE updating so we know the old filenames
+
     const currentProfile = await db('profiles').where({ user_id: userId }).first();
     const updates = { updated_at: db.fn.now() };
     if (displayName !== undefined) updates.display_name = displayName.trim();
     if (bio !== undefined) updates.bio = bio.trim();
     if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
     if (bannerUrl !== undefined) updates.banner_url = bannerUrl;
-    // 2. Save the new URLs to SQLite
+
     await db('profiles').where({ user_id: userId }).update(updates);
-    // 3. Delete old files from disk if they were replaced!
+
     if (avatarUrl && currentProfile?.avatar_url && currentProfile.avatar_url !== avatarUrl) {
         await deleteOldUpload(currentProfile.avatar_url);
     }

@@ -10,6 +10,8 @@ import {
     resetRoomBackground,
     uploadChatImage,
     resetRoomStreamKey,
+    updateRoomDetails,
+    transferRoomOwnership,
 } from '../api/rooms.js';
 import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
@@ -98,6 +100,7 @@ export default function RoomSuite({
     socket,
     onLeaveRoom,
     onRoomDeleted,
+    onRoomUpdated,
     onOpenProfile,
     showToast,
 }) {
@@ -129,7 +132,16 @@ export default function RoomSuite({
     const [currentStreamMinimized, setCurrentStreamMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
+    const [editRoomName, setEditRoomName] = useState(room.name || '');
+    const [editAvatarFile, setEditAvatarFile] = useState(null);
+    const [editBannerFile, setEditBannerFile] = useState(null);
+    const [savingRoomEdit, setSavingRoomEdit] = useState(false);
+    const [transferringOwner, setTransferringOwner] = useState(false);
     const chatFeedRef = useRef(null);
+    const onRoomUpdatedRef = useRef(onRoomUpdated);
+    useEffect(() => {
+        onRoomUpdatedRef.current = onRoomUpdated;
+    }, [onRoomUpdated]);
     const isOwner = room.ownerId === user.id;
     const canUseNeko = user.role === 'admin' || user.role === 'trusted';
     const whipUrl = `${window.location.origin}/whip/room_${room.id}/whip`;
@@ -224,7 +236,11 @@ export default function RoomSuite({
             })
             .catch(() => { });
         if (socket) {
-            socket.emit('room:join', { roomId: room.id });
+            function joinRoomChannel() {
+                socket.emit('room:join', { roomId: room.id });
+            }
+            joinRoomChannel();
+            socket.on('connect', joinRoomChannel);
             function handleRoomState(state) {
                 if (Number(state.roomId) === Number(room.id)) {
                     setLiveState(state);
@@ -261,6 +277,12 @@ export default function RoomSuite({
                     setRoomBgUrl(payload.bgUrl || null);
                 }
             }
+            function handleRoomUpdated(payload) {
+                if (Number(payload?.id) === Number(room.id)) {
+                    onRoomUpdatedRef.current?.(payload);
+                    if (payload.name) setEditRoomName(payload.name);
+                }
+            }
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
             socket.on('room:notice', handleRoomNotice);
@@ -268,9 +290,11 @@ export default function RoomSuite({
             socket.on('room:error', handleRoomError);
             socket.on('chat:message_deleted', handleMessageDeleted);
             socket.on('room:bg_updated', handleRoomBgUpdated);
+            socket.on('room:updated', handleRoomUpdated);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
+                socket.off('connect', joinRoomChannel);
                 socket.off('room:state', handleRoomState);
                 socket.off('chat:message', handleChatMessage);
                 socket.off('room:notice', handleRoomNotice);
@@ -278,6 +302,7 @@ export default function RoomSuite({
                 socket.off('room:error', handleRoomError);
                 socket.off('chat:message_deleted', handleMessageDeleted);
                 socket.off('room:bg_updated', handleRoomBgUpdated);
+                socket.off('room:updated', handleRoomUpdated);
             };
         }
         return () => {
@@ -350,6 +375,42 @@ export default function RoomSuite({
     function handleDeleteMessage(messageId) {
         if (!socket) return;
         socket.emit('chat:delete', { messageId });
+    }
+
+    async function handleSaveRoomDetails(e) {
+        e.preventDefault();
+        setSavingRoomEdit(true);
+        try {
+            const formData = new FormData();
+            if (editRoomName.trim() && editRoomName.trim() !== room.name) {
+                formData.append('name', editRoomName.trim());
+            }
+            if (editAvatarFile) formData.append('avatar', editAvatarFile);
+            if (editBannerFile) formData.append('banner', editBannerFile);
+            const data = await updateRoomDetails(room.id, formData);
+            onRoomUpdated?.(data.room);
+            setEditAvatarFile(null);
+            setEditBannerFile(null);
+            showToast('Room updated', 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setSavingRoomEdit(false);
+        }
+    }
+
+    async function handleTransferOwnership(targetMember) {
+        if (!targetMember) return;
+        setTransferringOwner(true);
+        try {
+            const data = await transferRoomOwnership(room.id, targetMember.id);
+            onRoomUpdated?.({ id: room.id, ownerId: data.ownerId });
+            showToast(`Transferred ownership to @${targetMember.username}`, 'success');
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            setTransferringOwner(false);
+        }
     }
 
     async function toggleFullscreen() {
@@ -1218,8 +1279,70 @@ export default function RoomSuite({
                             </div>
                         </div>
                         {isOwner && (
+                            <form className="suite-modal-section" onSubmit={handleSaveRoomDetails}>
+                                <div className="suite-section-title">customize room (owner)</div>
+                                <input
+                                    type="text"
+                                    className="retro-input"
+                                    maxLength={20}
+                                    value={editRoomName}
+                                    onChange={(e) => setEditRoomName(e.target.value)}
+                                    placeholder="Room name (max 20 chars)"
+                                />
+                                <div className="suite-bg-controls">
+                                    <label className="switch-mode-btn suite-bg-btn clickable">
+                                        <ImageIcon size={14} />
+                                        <span>{editAvatarFile ? editAvatarFile.name.slice(0, 14) : 'change pfp'}</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={(e) => setEditAvatarFile(e.target.files?.[0] || null)}
+                                            hidden
+                                        />
+                                    </label>
+                                    <label className="switch-mode-btn suite-bg-btn clickable">
+                                        <ImageIcon size={14} />
+                                        <span>{editBannerFile ? editBannerFile.name.slice(0, 14) : 'change banner'}</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={(e) => setEditBannerFile(e.target.files?.[0] || null)}
+                                            hidden
+                                        />
+                                    </label>
+                                </div>
+                                <button
+                                    type="submit"
+                                    className="enter-btn"
+                                    disabled={
+                                        savingRoomEdit ||
+                                        (!editAvatarFile &&
+                                            !editBannerFile &&
+                                            editRoomName.trim() === room.name)
+                                    }
+                                >
+                                    {savingRoomEdit ? 'saving...' : '[save room changes]'}
+                                </button>
+                            </form>
+                        )}
+                        {isOwner && (
                             <div className="suite-modal-section suite-danger-zone">
-                                <div className="suite-section-title">danger zone (owner)</div>
+                                <div className="suite-section-title">owner actions</div>
+                                {(() => {
+                                    const otherMember = (room.members || []).find((m) => m.id !== user.id);
+                                    return otherMember ? (
+                                        <button
+                                            type="button"
+                                            className="switch-mode-btn"
+                                            disabled={transferringOwner}
+                                            onClick={() => handleTransferOwnership(otherMember)}
+                                        >
+                                            {transferringOwner
+                                                ? 'transferring...'
+                                                : `transfer ownership to @${otherMember.username}`}
+                                        </button>
+                                    ) : null;
+                                })()}
                                 <button
                                     type="button"
                                     className="switch-mode-btn suite-delete-btn"

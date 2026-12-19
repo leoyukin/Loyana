@@ -10,7 +10,6 @@ export default function CreateRoomModal({ user, isOpen, onClose, onRoomCreated }
     const [error, setError] = useState('');
     if (!isOpen) return null;
     const canUseGif = user.role === 'admin' || user.role === 'trusted';
-    const roomInitials = (name.trim() || 'RM').slice(0, 2).toUpperCase();
     function handleAvatarChange(e) {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -50,9 +49,11 @@ export default function CreateRoomModal({ user, isOpen, onClose, onRoomCreated }
             >
                 {/* Clickable Room Banner */}
                 <label className="modal-banner clickable" title="Click to change room banner">
-                    {bannerPreview && (
-                        <img src={bannerPreview} alt="" className="modal-banner-img" />
-                    )}
+                    <img
+                        src={bannerPreview || '/default-banner.svg'}
+                        alt=""
+                        className="modal-banner-img"
+                    />
                     <div className="modal-banner-top">
                         <span className="role-pill">
                             + banner {canUseGif ? '(png/jpg/gif)' : '(png/jpg)'}
@@ -68,11 +69,11 @@ export default function CreateRoomModal({ user, isOpen, onClose, onRoomCreated }
                             className="room-icon-overlap modal-avatar clickable"
                             title="Click to change room icon"
                         >
-                            {avatarPreview ? (
-                                <img src={avatarPreview} alt="" className="avatar-img" />
-                            ) : (
-                                roomInitials
-                            )}
+                            <img
+                                src={avatarPreview || '/default-room-avatar.svg'}
+                                alt=""
+                                className="avatar-img"
+                            />
                             <input type="file" accept="image/*" onChange={handleAvatarChange} hidden />
                         </label>
                         <div className="modal-name-box">
