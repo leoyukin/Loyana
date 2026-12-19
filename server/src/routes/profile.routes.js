@@ -16,4 +16,6 @@ router.patch(
     profileController.updateMyProfile
 );
 
+router.patch('/thought', requireAuth, profileController.updateMyThought);
+
 export default router;

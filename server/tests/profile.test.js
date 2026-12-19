@@ -90,5 +90,23 @@ describe('Profile Endpoints & GIF Role Perks', () => {
         expect(await fileExists(firstBanner)).toBe(false);
         expect(await fileExists(secondAvatar)).toBe(true);
         expect(await fileExists(secondBanner)).toBe(true);
+
+        // Thought bubble: save, enforce 60-char cap, and clear with empty string
+        const thoughtRes = await trustedAgent
+            .patch('/api/profile/thought')
+            .send({ thoughtText: '  eating ramen rn  ' });
+        expect(thoughtRes.status).toBe(200);
+        expect(thoughtRes.body.thoughtText).toBe('eating ramen rn');
+
+        const tooLongRes = await trustedAgent
+            .patch('/api/profile/thought')
+            .send({ thoughtText: 'a'.repeat(61) });
+        expect(tooLongRes.status).toBe(400);
+
+        const clearRes = await trustedAgent
+            .patch('/api/profile/thought')
+            .send({ thoughtText: '   ' });
+        expect(clearRes.status).toBe(200);
+        expect(clearRes.body.thoughtText).toBeNull();
     });
 });

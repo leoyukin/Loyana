@@ -3733,6 +3733,192 @@ input[type='range']::-moz-range-thumb {
   filter: invert(1) contrast(1.12);
 }
 
+/* Room Stage Thought Bubbles */
+.stage-pfp-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+@keyframes thought-float {
+  0%, 100% {
+    transform: translateY(-46%);
+  }
+  50% {
+    transform: translateY(-38%);
+  }
+}
+
+.thought-bubble {
+  position: absolute;
+  top: 54%;
+  transform: translateY(-46%);
+  min-width: 92px;
+  max-width: 176px;
+  padding: 0.5rem 1rem 0.58rem;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.66rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow: visible;
+  opacity: 0.78;
+  animation: thought-float 4.2s ease-in-out infinite;
+  transition: opacity 0.2s ease;
+  z-index: 6;
+}
+
+.thought-side-left {
+  right: calc(100% + 16px);
+}
+
+.thought-side-right {
+  left: calc(100% + 16px);
+}
+
+.thought-bubble:hover {
+  opacity: 0.98;
+  animation-play-state: paused;
+}
+
+.thought-cloud-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.18));
+}
+
+.thought-cloud-svg path {
+  fill: var(--bg-elevated);
+  fill-opacity: 0.34;
+  stroke: var(--border-dim);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.thought-bubble-text {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 132px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thought-bubble::before,
+.thought-bubble::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-dim);
+  opacity: 0.52;
+  pointer-events: none;
+}
+
+.thought-side-left::before {
+  width: 6.5px;
+  height: 6.5px;
+  right: -7px;
+  top: 52%;
+}
+
+.thought-side-left::after {
+  width: 4px;
+  height: 4px;
+  right: -14px;
+  top: 58%;
+}
+
+.thought-side-right::before {
+  width: 6.5px;
+  height: 6.5px;
+  left: -7px;
+  top: 52%;
+}
+
+.thought-side-right::after {
+  width: 4px;
+  height: 4px;
+  left: -14px;
+  top: 58%;
+}
+
+.thought-bubble-empty {
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-crust);
+  border: 1px dashed var(--border-dim);
+  color: var(--text-muted);
+  opacity: 0.48;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: none;
+}
+
+.thought-bubble-empty::before,
+.thought-bubble-empty::after {
+  display: none;
+}
+
+.thought-plus {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.thought-bubble-empty:hover {
+  opacity: 0.95;
+  color: var(--text-main);
+  border-color: var(--border-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thought-bubble {
+    animation: none;
+  }
+}
+
+.thought-editor-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  width: 214px;
+  padding: 0.5rem;
+  border-radius: var(--radius-pane);
+  background: var(--bg-outer);
+  border: 1px solid var(--border-bright);
+  box-shadow: var(--pane-outline-glow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  z-index: 20;
+}
+
+.thought-editor-input {
+  width: 100%;
+  font-size: 0.74rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.thought-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
 .not-found-card {
   width: min(90vw, 340px);
   padding: 1.75rem 1.4rem;
@@ -4009,6 +4195,37 @@ input[type='range']::-moz-range-thumb {
   .server-telemetry,
   .admin-tab {
     font-size: 0.64rem;
+  }
+
+  .thought-bubble {
+    min-width: 74px;
+    max-width: 112px;
+    padding: 0.4rem 0.72rem 0.46rem;
+    font-size: 0.62rem;
+  }
+
+  .thought-bubble-text {
+    max-width: 82px;
+  }
+
+  .thought-side-left {
+    right: calc(100% + 10px);
+  }
+
+  .thought-side-right {
+    left: calc(100% + 10px);
+  }
+
+  .thought-editor-popover,
+  .thought-editor-popover.thought-side-left,
+  .thought-editor-popover.thought-side-right {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    bottom: 88px;
+    transform: translateX(-50%);
+    width: min(88vw, 250px);
+    z-index: 10030;
   }
 
   .friend-search-input {

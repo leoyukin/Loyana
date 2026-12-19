@@ -26,7 +26,9 @@ export async function getProfileByUsername(username) {
             'profiles.bio',
             'profiles.avatar_url as avatarUrl',
             'profiles.banner_url as bannerUrl',
-            'profiles.updated_at as updatedAt'
+            'profiles.updated_at as updatedAt',
+            'profiles.thought_text as thoughtText',
+            'profiles.thought_updated_at as thoughtUpdatedAt',
         )
         .first();
     return row || null;
@@ -50,4 +52,29 @@ export async function updateUserProfile(userId, { displayName, bio, avatarUrl, b
     }
     const user = await db('users').where({ id: userId }).first();
     return getProfileByUsername(user.username);
+}
+
+export async function updateUserThought(userId, rawText) {
+    const clean = typeof rawText === 'string' ? rawText.trim() : '';
+
+    if (clean.length > 60) {
+        const err = new Error('Thought must be 60 characters or fewer');
+        err.status = 400;
+        throw err;
+    }
+
+    const thoughtText = clean || null;
+    const thoughtUpdatedAt = thoughtText ? new Date().toISOString() : null;
+
+    await db('profiles').where({ user_id: userId }).update({
+        thought_text: thoughtText,
+        thought_updated_at: thoughtUpdatedAt
+    });
+
+    return {
+        userId,
+        thoughtText,
+        thoughtUpdatedAt
+    }
+
 }
