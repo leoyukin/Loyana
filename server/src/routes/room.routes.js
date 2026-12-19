@@ -21,6 +21,8 @@ router.delete('/:id/background', roomController.resetBackground);
 router.post('/:id/stream-key/reset', roomController.rotateStreamKey);
 router.post('/:id/music/upload', musicQueueLimiter, uploadMusicMedia, roomController.uploadRoomMusic);
 router.post('/:id/music/link', musicQueueLimiter, roomController.queueRoomMusicLink);
+router.patch('/:id', uploadProfileMedia, roomController.editRoom);
+router.post('/:id/transfer', roomController.transferRoomOwnership);
 
 // Messages
 router.get('/:id/messages', roomController.listMessages);

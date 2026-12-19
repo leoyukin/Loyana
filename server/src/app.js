@@ -1,5 +1,6 @@
 import express from 'express';
 import session from 'express-session';
+import connectPgSimple from 'connect-pg-simple';
 import authRoutes from './routes/auth.routes.js';
 import path from 'path';
 import profileRoutes from './routes/profile.routes.js';
@@ -22,7 +23,17 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
 }
 
 
+const PgSession = connectPgSimple(session);
+const sessionStore =
+    process.env.DATABASE_URL && process.env.NODE_ENV !== 'test'
+        ? new PgSession({
+            conString: process.env.DATABASE_URL,
+            createTableIfMissing: true,
+        })
+        : undefined;
+
 export const sessionMiddleware = session({
+    store: sessionStore,
     secret: process.env.SESSION_SECRET || 'dev-secret-change-in-prod',
     resave: false,
     saveUninitialized: false,

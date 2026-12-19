@@ -477,6 +477,21 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         window.history.replaceState(null, '', `?room=${room.id}`);
     }
 
+    const handleRoomUpdated = useCallback((updatedFields) => {
+        setActiveRoom((prev) =>
+            prev && Number(prev.id) === Number(updatedFields.id)
+                ? { ...prev, ...updatedFields }
+                : prev
+        );
+        setRooms((prev) =>
+            prev.map((r) =>
+                Number(r.id) === Number(updatedFields.id)
+                    ? { ...r, ...updatedFields }
+                    : r
+            )
+        );
+    }, []);
+
     function leaveRoom() {
         setActiveRoom(null);
         window.history.replaceState(null, '', window.location.pathname);
@@ -544,6 +559,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         window.history.replaceState(null, '', window.location.pathname);
                         setActiveRoom(null);
                     }}
+                    onRoomUpdated={handleRoomUpdated}
                     onOpenProfile={(member) => {
                         setCanEditModal(false);
                         setSelectedProfile(member);
@@ -679,7 +695,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             <div className="rail-identity">
                                 <button
                                     type="button"
-                                    className="avatar-circle rail-self-pfp"
+                                    className={`avatar-circle rail-self-pfp ring ring-${myLiveStatus}`}
                                     onClick={() => {
                                         setCanEditModal(false);
                                         setSelectedProfile(myProfile);
@@ -759,13 +775,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                     onClick={() => enterRoom(room)}
                                                 >
                                                     <div className="room-banner">
-                                                        {room.bannerUrl && (
-                                                            <img
-                                                                src={room.bannerUrl}
-                                                                alt=""
-                                                                className="modal-banner-img"
-                                                            />
-                                                        )}
+                                                        <img
+                                                            src={room.bannerUrl || '/default-banner.svg'}
+                                                            alt=""
+                                                            className="modal-banner-img"
+                                                        />
                                                         <span
                                                             className={`role-pill-room ${isRoomActive ? 'role-pill-online' : 'role-pill-muted'}`}
                                                         >
@@ -775,15 +789,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
 
                                                     <div className="room-card-body">
                                                         <div className="room-card-pfp">
-                                                            {room.avatarUrl ? (
-                                                                <img
-                                                                    src={room.avatarUrl}
-                                                                    alt=""
-                                                                    className="avatar-img"
-                                                                />
-                                                            ) : (
-                                                                room.name.slice(0, 2).toUpperCase()
-                                                            )}
+                                                            <img
+                                                                src={room.avatarUrl || '/default-room-avatar.svg'}
+                                                                alt=""
+                                                                className="avatar-img"
+                                                            />
                                                         </div>
                                                         <div className="room-card-slots">
                                                             <div className="room-slot-box room-title">
@@ -901,11 +911,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         <div key={`room-${inv.inviteId}`} className="notif-item">
                                             <div className="notif-user">
                                                 <div className="notif-avatar">
-                                                    {inv.roomAvatarUrl ? (
-                                                        <img src={inv.roomAvatarUrl} alt="" className="avatar-img" />
-                                                    ) : (
-                                                        inv.roomName.slice(0, 2).toUpperCase()
-                                                    )}
+                                                    <img
+                                                        src={inv.roomAvatarUrl || '/default-room-avatar.svg'}
+                                                        alt=""
+                                                        className="avatar-img"
+                                                    />
                                                 </div>
                                                 <div>
                                                     <div className="room-title">{inv.roomName}</div>
@@ -1086,6 +1096,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             <ProfileModal
                 key={selectedProfile ? `${selectedProfile.id}-${canEditModal}` : 'closed'}
                 profileUser={selectedProfile}
+                status={getStatus(selectedProfile)}
                 canEdit={canEditModal}
                 initialEdit={canEditModal}
                 onClose={() => setSelectedProfile(null)}

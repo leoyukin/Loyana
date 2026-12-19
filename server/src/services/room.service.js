@@ -460,3 +460,93 @@ export async function deleteSticker(userId, stickerId) {
     await deleteUploadIfUnused(sticker.file_url);
     return { deleted: true };
 }
+
+export async function updateRoomDetails(userId, roomId, { name, avatarUrl, bannerUrl }) {
+    const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
+
+    if (!room) {
+        await deleteOldUpload(avatarUrl);
+        await deleteOldUpload(bannerUrl);
+        const err = new Error('Room not found');
+        err.status = 404;
+        throw err;
+    }
+    if (room.owner_id !== userId) {
+        await deleteOldUpload(avatarUrl);
+        await deleteOldUpload(bannerUrl);
+        const err = new Error('Only the room creator can edit this room');
+        err.status = 403;
+        throw err;
+    }
+    if (name !== undefined) {
+        const cleanName = name.trim();
+        if (!cleanName || cleanName.length > 20) {
+            await deleteOldUpload(avatarUrl);
+            await deleteOldUpload(bannerUrl);
+            const err = new Error('Room name is longer than 20 characters');
+            err.status = 400;
+            throw err;
+        }
+    }
+    const updates = {}
+
+    if (name !== undefined) updates.name = name.trim();
+    if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
+    if (bannerUrl !== undefined) updates.banner_url = bannerUrl;
+    if (Object.keys(updates).length > 0) {
+        await db('rooms').where({ id: roomId }).update(updates);
+    }
+
+    if (avatarUrl && room.avatar_url && room.avatar_url !== avatarUrl) {
+        await deleteOldUpload(room.avatar_url);
+    }
+    if (bannerUrl && room.banner_url && room.banner_url !== bannerUrl) {
+        await deleteOldUpload(room.banner_url);
+    }
+
+    const updated = await db('rooms').where({ id: roomId }).first();
+    return {
+        id: updated.id,
+        name: updated.name,
+        ownerId: updated.owner_id,
+        avatarUrl: updated.avatar_url,
+        bannerUrl: updated.banner_url,
+        bgUrl: updated.bg_url
+    }
+
+
+}
+
+export async function transferRoomOwnership(currentOwnerId, roomId, newOwnerId) {
+    const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
+    if (!room) {
+        const err = new Error('Room not found');
+        err.status = 404;
+        throw err;
+    }
+    if (room.owner_id !== currentOwnerId) {
+        const err = new Error('Only the room creator can transfer ownership')
+        err.status = 403;
+        throw err;
+    }
+
+    if (Number(newOwnerId) === Number(currentOwnerId)) {
+        const err = new Error('You are already the owner');
+        err.status = 400;
+        throw err;
+    }
+    const targetMember = await db('room_members')
+        .where({ room_id: roomId, user_id: Number(newOwnerId), status: 'accepted' })
+        .first();
+    if (!targetMember) {
+        const err = new Error('Target user must be a member of this room');
+        err.status = 400;
+        throw err;
+    }
+    await db('rooms').where({ id: roomId }).update({ owner_id: Number(newOwnerId) });
+    return {
+        roomId,
+        ownerId: Number(newOwnerId)
+    }
+
+}

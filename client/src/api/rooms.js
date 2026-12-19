@@ -155,3 +155,20 @@ export async function queueRoomMusicUrl(roomId, url) {
     return handleResponse(res);
 
 }
+
+export async function updateRoomDetails(roomId, formData) {
+    const res = await fetch(`/api/rooms/${roomId}`, {
+        method: 'PATCH',
+        body: formData,
+    });
+    return handleResponse(res);
+}
+
+export async function transferRoomOwnership(roomId, newOwnerId) {
+    const res = await fetch(`/api/rooms/${roomId}/transfer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newOwnerId }),
+    });
+    return handleResponse(res);
+}
