@@ -33,6 +33,7 @@ import {
     UserPlusIcon,
     BellIcon,
     AlertTriangleIcon,
+    StreakFlameIcon,
     MenuIcon,
     ChatIcon,
 } from './Icons.jsx';
@@ -801,6 +802,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                             </div>
                                                             <div className="room-slot-box text-muted">
                                                                 {activeCount}/2 active
+                                                                {room.streakCount > 0 && (
+                                                                    <span className="streak-pill" title={`${room.streakCount}-day message streak`}>
+                                                                        · <StreakFlameIcon size={12} /> {room.streakCount}d
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>

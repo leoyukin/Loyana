@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
     inviteToRoom,
     deleteRoom,
@@ -20,7 +21,35 @@ import MusicCapsule from './MusicCapsule.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
-import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon, RepeatIcon } from './Icons.jsx';
+import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon, RepeatIcon, StreakFlameIcon } from './Icons.jsx';
+
+const DEFAULT_QUICK_REACTIONS = ['❤️', '😂', '🔥', '👍', '👀', '✨'];
+const ALL_REACTION_EMOJIS = [
+    '❤️', '😂', '🔥', '👍', '👀', '✨',
+    '😭', '🥹', '😍', '🥰', '😘', '😊',
+    '😁', '🤣', '😅', '😉', '😎', '🤩',
+    '🤔', '😮', '😱', '😳', '🥺', '😢',
+    '😤', '😡', '🤯', '😴', '🫠', '🫡',
+    '💀', '👻', '🤡', '😈', '🫶', '🙏',
+    '👏', '🙌', '🤝', '✌️', '👌', '👎',
+    '💯', '⚡', '💥', '🌟', '🌙', '☁️',
+    '💔', '🖤', '🤍', '💜', '💙', '🩷',
+    '🎉', '🎶', '🎮', '☕', '🍕', '🐱',
+];
+
+function loadRecentReactions() {
+    try {
+        const raw = localStorage.getItem('loyana_recent_reactions');
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.slice(0, 6);
+        }
+    } catch {
+        // fallback to defaults
+    }
+    return DEFAULT_QUICK_REACTIONS;
+}
+
 function parseSqliteDate(isoString) {
     if (!isoString) return new Date();
     const normalized = isoString.includes('T')
@@ -148,7 +177,17 @@ export default function RoomSuite({
     const [editBannerFile, setEditBannerFile] = useState(null);
     const [savingRoomEdit, setSavingRoomEdit] = useState(false);
     const [transferringOwner, setTransferringOwner] = useState(false);
+    const [reactPicker, setReactPicker] = useState(null);
+    const [expandEmojiGrid, setExpandEmojiGrid] = useState(false);
+    const [recentReactions, setRecentReactions] = useState(loadRecentReactions);
+    const [typingUsers, setTypingUsers] = useState([]);
+    const [lastTypingText, setLastTypingText] = useState('');
+    const [fsOverlayMsgs, setFsOverlayMsgs] = useState([]);
     const chatFeedRef = useRef(null);
+    const typingTimeoutRef = useRef(null);
+    const isTypingRef = useRef(false);
+    const isFsActiveRef = useRef(false);
+    const overlayTimersRef = useRef([]);
     const onRoomUpdatedRef = useRef(onRoomUpdated);
     useEffect(() => {
         onRoomUpdatedRef.current = onRoomUpdated;
@@ -214,6 +253,9 @@ export default function RoomSuite({
     const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
     const [nativeFullscreen, setNativeFullscreen] = useState(false);
     const isFullscreen = nativeFullscreen || pseudoFullscreen;
+    useEffect(() => {
+        isFsActiveRef.current = isFullscreen;
+    }, [isFullscreen]);
 
     useEffect(() => {
         function syncFullscreen() {
@@ -261,7 +303,39 @@ export default function RoomSuite({
             function handleChatMessage(msg) {
                 if (Number(msg.roomId) === Number(room.id)) {
                     setMessages((prev) => [...prev, msg]);
+                    if (isFsActiveRef.current) {
+                        const toastId = `${msg.id}-${Date.now()}`;
+                        const preview = msg.content
+                            ? msg.content
+                            : msg.stickerUrl
+                                ? '[sticker]'
+                                : '[image]';
+                        setFsOverlayMsgs((prev) => [
+                            ...prev.slice(-3),
+                            { id: toastId, username: msg.username, text: preview },
+                        ]);
+                        const t = setTimeout(() => {
+                            setFsOverlayMsgs((prev) => prev.filter((item) => item.id !== toastId));
+                        }, 6000);
+                        overlayTimersRef.current.push(t);
+                    }
                 }
+            }
+            function handleChatReactions({ messageId, reactions }) {
+                setMessages((prev) =>
+                    prev.map((m) => (m.id === messageId ? { ...m, reactions: reactions || [] } : m))
+                );
+            }
+            function handleChatTyping({ roomId: targetRoomId, userId: typerId, username, typing }) {
+                if (Number(targetRoomId) !== Number(room.id) || Number(typerId) === Number(user.id)) return;
+                setTypingUsers((prev) => {
+                    const filtered = prev.filter((u) => u.userId !== typerId);
+                    const next = typing ? [...filtered, { userId: typerId, username }] : filtered;
+                    if (next.length > 0) {
+                        setLastTypingText(`@${next.map((u) => u.username).join(', ')} is typing`);
+                    }
+                    return next;
+                });
             }
             function handleRoomNotice(payload) {
                 if (payload?.message) showToast(payload.message, 'success');
@@ -310,6 +384,8 @@ export default function RoomSuite({
             socket.on('room:bg_updated', handleRoomBgUpdated);
             socket.on('profile:thought', handleProfileThought);
             socket.on('room:updated', handleRoomUpdated);
+            socket.on('chat:reactions', handleChatReactions);
+            socket.on('chat:typing', handleChatTyping);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
@@ -323,12 +399,17 @@ export default function RoomSuite({
                 socket.off('room:bg_updated', handleRoomBgUpdated);
                 socket.off('profile:thought', handleProfileThought);
                 socket.off('room:updated', handleRoomUpdated);
+                socket.off('chat:reactions', handleChatReactions);
+                socket.off('chat:typing', handleChatTyping);
+                setTypingUsers([]);
+                overlayTimersRef.current.forEach((t) => clearTimeout(t));
+                overlayTimersRef.current = [];
             };
         }
         return () => {
             cancelled = true;
         };
-    }, [room.id, socket, showToast]);
+    }, [room.id, socket, showToast, user.id]);
 
     useEffect(() => {
         if (socket) {
@@ -379,8 +460,68 @@ export default function RoomSuite({
         if (!socket) return;
         socket.emit('room:take_control', { roomId: room.id });
     }
+    function emitRoomTyping(nextTyping) {
+        if (!socket) return;
+        if (isTypingRef.current !== nextTyping) {
+            isTypingRef.current = nextTyping;
+            socket.emit('chat:typing', { roomId: room.id, typing: nextTyping });
+        }
+    }
+
+    function handleRoomInputChange(val) {
+        setChatText(val);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        if (val.trim()) {
+            emitRoomTyping(true);
+            typingTimeoutRef.current = setTimeout(() => emitRoomTyping(false), 2200);
+        } else {
+            emitRoomTyping(false);
+        }
+    }
+
+    useEffect(() => {
+        if (!reactPicker) return undefined;
+        function handleDocClick(e) {
+            if (!e.target.closest('.msg-react-popover') && !e.target.closest('.msg-react-trigger')) {
+                setReactPicker(null);
+                setExpandEmojiGrid(false);
+            }
+        }
+        function handleDismiss() {
+            setReactPicker(null);
+            setExpandEmojiGrid(false);
+        }
+        const feedEl = chatFeedRef.current;
+        document.addEventListener('pointerdown', handleDocClick);
+        window.addEventListener('resize', handleDismiss);
+        if (feedEl) feedEl.addEventListener('scroll', handleDismiss, { passive: true });
+        return () => {
+            document.removeEventListener('pointerdown', handleDocClick);
+            window.removeEventListener('resize', handleDismiss);
+            if (feedEl) feedEl.removeEventListener('scroll', handleDismiss);
+        };
+    }, [reactPicker]);
+
+    function handleToggleReaction(messageId, emoji) {
+        if (!socket) return;
+        socket.emit('chat:react', { messageId, emoji });
+        setRecentReactions((prev) => {
+            const next = [emoji, ...prev.filter((em) => em !== emoji)].slice(0, 6);
+            try {
+                localStorage.setItem('loyana_recent_reactions', JSON.stringify(next));
+            } catch {
+                // ignore storage quota errors
+            }
+            return next;
+        });
+        setReactPicker(null);
+        setExpandEmojiGrid(false);
+    }
+
     function handleSendChat(e) {
         e.preventDefault();
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        emitRoomTyping(false);
         const text = chatText.trim();
         if (!text || !socket) return;
         socket.emit('chat:send', { roomId: room.id, content: text });
@@ -1048,6 +1189,15 @@ export default function RoomSuite({
                                 )}
                             </div>
                         )}
+                        {(isFullscreen || pseudoFullscreen) && fsOverlayMsgs.length > 0 && (
+                            <div className="fs-chat-overlay" aria-live="polite">
+                                {fsOverlayMsgs.map((item) => (
+                                    <div key={item.id} className="fs-chat-toast">
+                                        <b>@{item.username}</b> <span>{item.text}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                     {/* Bottom 2 PFP */}
                     <div className="suite-pfp-row">
@@ -1090,7 +1240,10 @@ export default function RoomSuite({
                                                 )}
                                             </button>
                                         ) : (
-                                            <div className={`thought-bubble ${sideClass}`} title={memberThought}>
+                                            <div
+                                                className={`thought-bubble ${sideClass} ${!isPresent ? 'thought-bubble-offline' : ''}`}
+                                                title={memberThought}
+                                            >
                                                 <svg className="thought-cloud-svg" viewBox="0 0 180 72" preserveAspectRatio="none" aria-hidden="true">
                                                     <path d="M38 56 H142 C158 56 170 46 170 34 C170 23 160 14 147 14 C143 6 132 2 120 4 C112 0 98 0 88 5 C77 0 62 2 55 11 C40 9 26 17 24 29 C14 31 10 38 12 46 C14 52 24 56 38 56 Z" />
                                                 </svg>
@@ -1162,7 +1315,18 @@ export default function RoomSuite({
             {/* RIGHT COLUMN */}
             <aside className={`suite-right-col ${mobileDrawer === 'right' ? 'drawer-open' : ''}`}>
                 <div className="suite-col-header suite-chat-header">
-                    <span className="hub-badge">Messages</span>
+                    <div className="suite-chat-header-left">
+                        <span className="hub-badge suite-chat-title-badge">
+                            <span>Messages</span>
+                            {room.streakCount > 0 && (
+                                <span className="streak-inline" title={`${room.streakCount}-day message streak`}>
+                                    <span className="streak-sep">·</span>
+                                    <StreakFlameIcon size={13} />
+                                    <span>{room.streakCount}d</span>
+                                </span>
+                            )}
+                        </span>
+                    </div>
                     <button
                         type="button"
                         className="icon-box-btn suite-mobile-btn suite-close-btn"
@@ -1248,6 +1412,55 @@ export default function RoomSuite({
                                                 {msg.content && <div className="suite-msg-text">{msg.content}</div>}
                                             </div>
                                         )}
+                                        {!isGhost && (
+                                            <div className="msg-reaction-row">
+                                                {Object.entries(
+                                                    (msg.reactions || []).reduce((acc, r) => {
+                                                        if (!acc[r.emoji]) acc[r.emoji] = [];
+                                                        acc[r.emoji].push(r.userId);
+                                                        return acc;
+                                                    }, {})
+                                                ).map(([emoji, userIds]) => {
+                                                    const reactedByMe = userIds.includes(user.id);
+                                                    return (
+                                                        <button
+                                                            key={emoji}
+                                                            type="button"
+                                                            className={`msg-reaction-pill ${reactedByMe ? 'msg-reaction-mine' : ''}`}
+                                                            onClick={() => handleToggleReaction(msg.id, emoji)}
+                                                        >
+                                                            <span>{emoji}</span>
+                                                            <span>{userIds.length}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                                <button
+                                                    type="button"
+                                                    className={`msg-react-trigger ${reactPicker?.msgId === msg.id ? 'msg-react-trigger-open' : ''}`}
+                                                    onClick={(e) => {
+                                                        const rect = e.currentTarget.getBoundingClientRect();
+                                                        setReactPicker((prev) =>
+                                                            prev?.msgId === msg.id
+                                                                ? null
+                                                                : {
+                                                                      msgId: msg.id,
+                                                                      isMine,
+                                                                      rect: {
+                                                                          top: rect.top,
+                                                                          bottom: rect.bottom,
+                                                                          left: rect.left,
+                                                                          right: rect.right,
+                                                                      },
+                                                                  }
+                                                        );
+                                                        setExpandEmojiGrid(false);
+                                                    }}
+                                                    title="Add reaction"
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -1257,6 +1470,18 @@ export default function RoomSuite({
                 {/* Chat Input Bar */}
                 <div className="suite-chat-footer-wrap">
                     <div className="suite-chat-footer">
+                        <div
+                            className={`typing-indicator ${typingUsers.length > 0 ? 'typing-indicator-visible' : ''}`}
+                            aria-live="polite"
+                            aria-hidden={typingUsers.length === 0}
+                        >
+                            {typingUsers.length > 0
+                                ? `@${typingUsers.map((u) => u.username).join(', ')} is typing`
+                                : lastTypingText}
+                            <span className="wave-dot">.</span>
+                            <span className="wave-dot">.</span>
+                            <span className="wave-dot">.</span>
+                        </div>
                         {showStickerTray && (
                             <div className="sticker-popover">
                                 <div className="sticker-header">
@@ -1319,7 +1544,7 @@ export default function RoomSuite({
                                 className="retro-input suite-chat-input"
                                 placeholder="enter message..."
                                 value={chatText}
-                                onChange={(e) => setChatText(e.target.value)}
+                                onChange={(e) => handleRoomInputChange(e.target.value)}
                             />
                             <button type="submit" className="icon-box-btn suite-send-btn" title="Send">
                                 <SendIcon size={16} />
@@ -1648,6 +1873,58 @@ export default function RoomSuite({
                         </div>
                     </div>
                 </div>
+            )}
+            {reactPicker && createPortal(
+                (() => {
+                    const { msgId, isMine, rect } = reactPicker;
+                    const estWidth = 216;
+                    const estHeight = expandEmojiGrid ? 210 : 44;
+                    const openBelow = rect.top < estHeight + 16;
+                    const rawLeft = isMine ? rect.right - estWidth : rect.left;
+                    const clampedLeft = Math.max(8, Math.min(rawLeft, window.innerWidth - estWidth - 8));
+                    const posStyle = openBelow
+                        ? { top: `${Math.min(rect.bottom + 6, window.innerHeight - estHeight - 8)}px`, left: `${clampedLeft}px` }
+                        : { bottom: `${window.innerHeight - rect.top + 6}px`, left: `${clampedLeft}px` };
+                    return (
+                        <div className="msg-react-popover" style={posStyle}>
+                            <div className="msg-react-bar">
+                                {recentReactions.map((em) => (
+                                    <button
+                                        key={em}
+                                        type="button"
+                                        className="msg-react-choice"
+                                        onClick={() => handleToggleReaction(msgId, em)}
+                                    >
+                                        {em}
+                                    </button>
+                                ))}
+                                <button
+                                    type="button"
+                                    className={`msg-react-more-btn ${expandEmojiGrid ? 'msg-react-more-active' : ''}`}
+                                    onClick={() => setExpandEmojiGrid((prev) => !prev)}
+                                    title={expandEmojiGrid ? 'Less emojis' : 'More emojis'}
+                                >
+                                    {expandEmojiGrid ? '−' : '⋯'}
+                                </button>
+                            </div>
+                            {expandEmojiGrid && (
+                                <div className="msg-react-grid">
+                                    {ALL_REACTION_EMOJIS.map((em) => (
+                                        <button
+                                            key={em}
+                                            type="button"
+                                            className="msg-react-choice"
+                                            onClick={() => handleToggleReaction(msgId, em)}
+                                        >
+                                            {em}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })(),
+                document.body
             )}
         </div>
     );

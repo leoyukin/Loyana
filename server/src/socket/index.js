@@ -335,9 +335,35 @@ export function initSocketServer(httpServer) {
                     stickerUrl,
                 });
                 io.to(`room:${numericRoomId}`).emit('chat:message', savedMessage);
+                if (savedMessage.streakChanged) {
+                    io.to(`room:${numericRoomId}`).emit('room:updated', {
+                        id: numericRoomId,
+                        streakCount: savedMessage.streakCount,
+                    });
+                }
             } catch (err) {
                 socket.emit('room:error', { error: err.message });
             }
+        });
+
+        socket.on('chat:react', async ({ messageId, emoji }) => {
+            try {
+                const result = await roomService.toggleMessageReaction(user.id, Number(messageId), emoji);
+                io.to(`room:${result.roomId}`).emit('chat:reactions', result);
+            } catch (err) {
+                socket.emit('room:error', { error: err.message });
+            }
+        });
+
+        socket.on('chat:typing', ({ roomId, typing }) => {
+            const numericRoomId = Number(roomId);
+            if (currentRoomId !== numericRoomId) return;
+            socket.to(`room:${numericRoomId}`).emit('chat:typing', {
+                roomId: numericRoomId,
+                userId: user.id,
+                username: user.username,
+                typing: Boolean(typing),
+            });
         });
 
         socket.on('chat:delete', async ({ messageId }) => {
@@ -347,6 +373,16 @@ export function initSocketServer(httpServer) {
             } catch (err) {
                 socket.emit('room:error', { error: err.message });
             }
+        });
+
+        socket.on('dm:typing', ({ friendId, typing }) => {
+            const targetId = Number(friendId);
+            if (!targetId || targetId === user.id) return;
+            io.to(`user:${targetId}`).emit('dm:typing', {
+                userId: user.id,
+                username: user.username,
+                typing: Boolean(typing),
+            });
         });
 
         socket.on('dm:send', async ({ recipientId, content, stickerUrl }) => {
