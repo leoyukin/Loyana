@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import crypto from 'node:crypto';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireLease, releaseLease } from './neko.lease.js';
@@ -21,20 +20,19 @@ function withDockerLock(task) {
     return next;
 }
 
-function waitForPort(port, timeoutMs = 30000) {
+async function waitForNekoHttp(port, timeoutMs = 45000) {
     const deadline = Date.now() + timeoutMs;
-    return new Promise((resolve, reject) => {
-        function attempt() {
-            const sock = net.connect(port, '127.0.0.1');
-            sock.once('connect', () => { sock.destroy(); resolve(); });
-            sock.once('error', () => {
-                sock.destroy();
-                if (Date.now() > deadline) reject(new Error('Neko did not start in time'));
-                else setTimeout(attempt, 1000);
-            });
+    const url = `http://127.0.0.1:${port}/neko/`;
+    while (Date.now() < deadline) {
+        try {
+            const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+            if (res.status < 500) return;
+        } catch {
+            // Container port-forwarder accepted TCP before Neko HTTP server finished booting
         }
-        attempt();
-    });
+        await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error('Neko did not start in time');
 }
 
 async function composeUpNeko(password, adminPassword) {
@@ -66,7 +64,7 @@ export async function startNeko(roomId, ownerId) {
         const adminPassword = crypto.randomBytes(12).toString('hex');
         try {
             await composeUpNeko(password, adminPassword);
-            await waitForPort(NEKO_PORT);
+            await waitForNekoHttp(NEKO_PORT);
             session = { roomId, password };
             return { ok: true, password };
         } catch (err) {
