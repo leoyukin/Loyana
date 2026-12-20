@@ -43,7 +43,10 @@ export default function DirectMessagePane({
     const [showStickerTray, setShowStickerTray] = useState(false);
     const [deleteMode, setDeleteMode] = useState(false);
     const [lightboxImage, setLightboxImage] = useState(null);
+    const [friendTyping, setFriendTyping] = useState(false);
     const chatFeedRef = useRef(null);
+    const typingTimeoutRef = useRef(null);
+    const isTypingRef = useRef(false);
 
     // Conversation history & stickers 
     useEffect(() => {
@@ -100,19 +103,49 @@ export default function DirectMessagePane({
             showToast(error || 'Direct message failed', 'error');
         }
 
+        function handleDmTyping({ userId, typing }) {
+            if (Number(userId) === Number(friend.id)) {
+                setFriendTyping(Boolean(typing));
+            }
+        }
+
         socket.on('dm:message', handleIncomingDm);
         socket.on('dm:message_deleted', handleDeletedDm);
         socket.on('dm:error', handleDmError);
+        socket.on('dm:typing', handleDmTyping);
 
         return () => {
             socket.off('dm:message', handleIncomingDm);
             socket.off('dm:message_deleted', handleDeletedDm);
             socket.off('dm:error', handleDmError);
+            socket.off('dm:typing', handleDmTyping);
+            setFriendTyping(false);
         };
     }, [socket, friend.id, user.id, showToast]);
 
+    function emitDmTyping(nextTyping) {
+        if (!socket) return;
+        if (isTypingRef.current !== nextTyping) {
+            isTypingRef.current = nextTyping;
+            socket.emit('dm:typing', { friendId: friend.id, typing: nextTyping });
+        }
+    }
+
+    function handleDmInputChange(val) {
+        setChatText(val);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        if (val.trim()) {
+            emitDmTyping(true);
+            typingTimeoutRef.current = setTimeout(() => emitDmTyping(false), 2200);
+        } else {
+            emitDmTyping(false);
+        }
+    }
+
     function handleSendText(e) {
         e.preventDefault();
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        emitDmTyping(false);
         const text = chatText.trim();
         if (!text || !socket) return;
         socket.emit('dm:send', { recipientId: friend.id, content: text });
@@ -297,6 +330,13 @@ export default function DirectMessagePane({
 
             <div className="suite-chat-footer-wrap">
                 <div className="suite-chat-footer">
+                    <div
+                        className={`typing-indicator ${friendTyping ? 'typing-indicator-visible' : ''}`}
+                        aria-live="polite"
+                        aria-hidden={!friendTyping}
+                    >
+                        @{friend.username} is typing<span className="wave-dot">.</span><span className="wave-dot">.</span><span className="wave-dot">.</span>
+                    </div>
                     {showStickerTray && (
                         <div className="sticker-popover">
                             <div className="sticker-header">
@@ -359,7 +399,7 @@ export default function DirectMessagePane({
                             className="retro-input suite-chat-input"
                             placeholder={`message @${friend.username}...`}
                             value={chatText}
-                            onChange={(e) => setChatText(e.target.value)}
+                            onChange={(e) => handleDmInputChange(e.target.value)}
                             onPaste={handlePaste}
                         />
                         <button type="submit" className="icon-box-btn suite-send-btn" title="Send">

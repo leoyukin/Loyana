@@ -369,3 +369,22 @@ export function RepeatIcon({ size = 14 }) {
         </svg>
     );
 }
+
+export function StreakFlameIcon({ size = 14 }) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            {/* Center RPG flame petal */}
+            <path d="M12 2C10.5 7.4 7.4 10.6 7.4 14.3C7.4 17.2 9.4 19.6 12 21.4C14.6 19.6 16.6 17.2 16.6 14.3C16.6 10.6 13.5 7.4 12 2Z" />
+            {/* Left curved outer flame wing */}
+            <path d="M6.8 8.3C4.4 11.4 3.2 14.4 3.8 17.2C4.4 19.9 7.1 21.6 10.4 22C7.8 19.8 6.4 17.3 6.2 14.4C6.1 12.2 6.3 10.2 6.8 8.3Z" />
+            {/* Right curved outer flame wing */}
+            <path d="M17.2 8.3C17.7 10.2 17.9 12.2 17.8 14.4C17.6 17.3 16.2 19.8 13.6 22C16.9 21.6 19.6 19.9 20.2 17.2C20.8 14.4 19.6 11.4 17.2 8.3Z" />
+        </svg>
+    );
+}

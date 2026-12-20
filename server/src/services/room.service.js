@@ -9,6 +9,22 @@ function generateStreamKey() {
     return crypto.randomBytes(16).toString('hex');
 }
 
+function getDayStrings() {
+    const now = Date.now();
+    return {
+        today: new Date(now).toISOString().slice(0, 10),
+        yesterday: new Date(now - 86400000).toISOString().slice(0, 10),
+    };
+}
+
+function getEffectiveStreak(room) {
+    const { today, yesterday } = getDayStrings();
+    if (room.streak_last_day === today || room.streak_last_day === yesterday) {
+        return room.streak_count || 0;
+    }
+    return 0;
+}
+
 async function deleteOldUpload(fileUrl) {
     if (!fileUrl) return;
     const filename = path.basename(fileUrl);
@@ -17,6 +33,31 @@ async function deleteOldUpload(fileUrl) {
     } catch {
 
     }
+}
+
+export async function bumpRoomStreak(roomId) {
+    const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
+    const { today, yesterday } = getDayStrings();
+    if (!room) return null;
+
+    if (room.streak_last_day === today) {
+        return {
+            streakCount: room.streak_count,
+            changed: false
+        };
+    }
+
+    const nextCount = room.streak_last_day === yesterday ? (room.streak_count || 0) + 1 : 1;
+
+    await db('rooms').where({ id: roomId }).update({
+        streak_count: nextCount,
+        streak_last_day: today
+    });
+    return {
+        streakCount: nextCount,
+        changed: true,
+    }
+
 }
 
 async function deleteUploadIfUnused(fileUrl) {
@@ -97,6 +138,7 @@ export async function listUserRooms(userId) {
             bgUrl: room.bg_url,
             streamKey: myMember?.stream_key || null,
             createdAt: room.created_at,
+            streakCount: getEffectiveStreak(room),
             members,
         };
     });
@@ -284,7 +326,7 @@ export async function respondToRoomInvite(userId, inviteId, action) {
 export async function getRoomMessages(userId, roomId) {
     await purgeExpiredGhostMessages();
     await verifyRoomMember(userId, roomId);
-    return db('messages')
+    const messages = await db('messages')
         .join('users', 'messages.sender_id', 'users.id')
         .join('profiles', 'users.id', 'profiles.user_id')
         .where('messages.room_id', roomId)
@@ -302,6 +344,23 @@ export async function getRoomMessages(userId, roomId) {
             'profiles.display_name as displayName',
             'profiles.avatar_url as avatarUrl'
         );
+
+    if (messages.length === 0) return [];
+    const ids = messages.map((m) => m.id);
+    const reactionRows = await db('message_reactions')
+        .whereIn('message_id', ids)
+        .select('message_id as messageId', 'emoji', 'user_id as userId');
+
+    const byMsg = new Map();
+    for (const r of reactionRows) {
+        if (!byMsg.has(r.messageId)) byMsg.set(r.messageId, []);
+        byMsg.get(r.messageId).push({ emoji: r.emoji, userId: r.userId });
+    }
+
+    return messages.map((m) => ({
+        ...m,
+        reactions: byMsg.get(m.id) || [],
+    }));
 }
 export async function createRoomMessage(userId, roomId, { content, stickerUrl, imageUrl }) {
     await purgeExpiredGhostMessages();
@@ -324,7 +383,10 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl, i
         sticker_url: stickerUrl || null,
         image_url: imageUrl || null
     }).returning('id');
-    return db('messages')
+
+    const streak = await bumpRoomStreak(roomId);
+
+    const saved = await db('messages')
         .join('users', 'messages.sender_id', 'users.id')
         .join('profiles', 'users.id', 'profiles.user_id')
         .where('messages.id', messageId)
@@ -342,6 +404,12 @@ export async function createRoomMessage(userId, roomId, { content, stickerUrl, i
             'profiles.avatar_url as avatarUrl'
         )
         .first();
+    return {
+        ...saved,
+        reactions: [],
+        streakCount: streak?.streakCount ?? 0,
+        streakChanged: Boolean(streak?.changed),
+    };
 }
 export async function resetRoomStreamKey(userId, roomId) {
     await verifyRoomMember(userId, roomId);
@@ -353,6 +421,54 @@ export async function resetRoomStreamKey(userId, roomId) {
         streamKey
     }
 
+}
+
+export async function toggleMessageReaction(userId, messageId, rawEmoji) {
+    const emoji = typeof rawEmoji === 'string' ? rawEmoji.trim() : '';
+    const msg = await db('messages').where({ id: messageId }).whereNull('deleted_at').first();
+
+    if (!msg) {
+        const err = new Error('Message missing');
+        err.status = 404;
+        throw err;
+    }
+    if (!emoji || emoji.length > 16) {
+        const err = new Error('Emoji invalid');
+        err.status = 400;
+        throw err;
+    }
+
+    await verifyRoomMember(userId, msg.room_id);
+    const reaction = await db('message_reactions').where({
+        message_id: messageId,
+        user_id: userId,
+        emoji
+    }).first();
+
+    if (reaction) {
+        await db('message_reactions').where({
+            message_id: messageId,
+            user_id: userId,
+            emoji
+        }).del();
+    } else {
+
+        await db('message_reactions').insert({
+            message_id: messageId,
+            user_id: userId,
+            emoji
+        });
+    }
+
+    const reactions = await db('message_reactions')
+        .where({ message_id: messageId })
+        .select('emoji', 'user_id as userId');
+
+    return {
+        roomId: msg.room_id,
+        messageId,
+        reactions
+    }
 }
 
 export async function verifyRoomStreamKey(roomId, candidateKey) {

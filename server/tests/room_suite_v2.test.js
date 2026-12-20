@@ -17,6 +17,8 @@ import {
     listUserRooms,
     updateRoomDetails,
     transferRoomOwnership,
+    bumpRoomStreak,
+    toggleMessageReaction,
 } from '../src/services/room.service.js';
 
 const uploadDir = path.resolve('uploads');
@@ -190,6 +192,35 @@ describe('Room Suite v2 — Shared Backgrounds, Chat Images & Disk Cleanup', () 
 
         // Transfer back to admin so the purge test below still owns the room
         await transferRoomOwnership(guest.id, room.id, admin.id);
+    });
+
+    it('tracks room message streaks across consecutive days and toggles message emoji reactions', async () => {
+        const msg = await createRoomMessage(admin.id, room.id, { content: 'streak day 1!' });
+        expect(msg.streakCount).toBeGreaterThanOrEqual(1);
+
+        // Same day does not double-count
+        const sameDay = await bumpRoomStreak(room.id);
+        expect(sameDay.changed).toBe(false);
+
+        // Simulate yesterday's streak -> bumping today increments by 1
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        await db('rooms').where({ id: room.id }).update({ streak_count: 4, streak_last_day: yesterday });
+        const nextDay = await bumpRoomStreak(room.id);
+        expect(nextDay).toEqual({ streakCount: 5, changed: true });
+
+        // Reactions: outsider blocked, member toggles on & off, getRoomMessages includes reactions
+        await expect(toggleMessageReaction(outsider.id, msg.id, '🔥')).rejects.toMatchObject({ status: 403 });
+        await expect(toggleMessageReaction(guest.id, msg.id, '   ')).rejects.toMatchObject({ status: 400 });
+
+        const added = await toggleMessageReaction(guest.id, msg.id, '🔥');
+        expect(added.reactions).toEqual([{ emoji: '🔥', userId: guest.id }]);
+
+        const history = await getRoomMessages(admin.id, room.id);
+        const target = history.find((m) => m.id === msg.id);
+        expect(target.reactions).toEqual([{ emoji: '🔥', userId: guest.id }]);
+
+        const removed = await toggleMessageReaction(guest.id, msg.id, '🔥');
+        expect(removed.reactions).toEqual([]);
     });
 
     it('purges both room bg_url and remaining message image_url files before deleting a room', async () => {
