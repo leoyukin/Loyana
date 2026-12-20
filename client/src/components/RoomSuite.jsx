@@ -609,15 +609,8 @@ export default function RoomSuite({
                 // Fall back below for mobile/iOS browsers that reject div fullscreen
             }
         }
-        const video = el.querySelector('video.suite-stream-video');
-        if (video && typeof video.webkitEnterFullscreen === 'function' && video.webkitSupportsFullscreen !== false) {
-            try {
-                video.webkitEnterFullscreen();
-                return;
-            } catch {
-                // Fall back to viewport CSS fullscreen
-            }
-        }
+        // Use CSS pseudo-fullscreen instead of native video.webkitEnterFullscreen()
+        // so the fullscreen chat overlay & controls remain visible on iOS/mobile.
         setPseudoFullscreen(true);
     }
 

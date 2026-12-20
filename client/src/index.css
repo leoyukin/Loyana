@@ -4035,6 +4035,12 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.9;
 }
 
+@media (hover: none) {
+  .msg-react-trigger {
+    opacity: 0.55;
+  }
+}
+
 @keyframes react-popover-in {
   from {
     opacity: 0;
@@ -4168,14 +4174,14 @@ input[type='range']::-moz-range-thumb {
 
 .fs-chat-overlay {
   position: absolute;
-  left: 0.85rem;
-  bottom: 0.85rem;
+  left: max(0.85rem, env(safe-area-inset-left, 0px));
+  bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   max-width: min(72%, 340px);
   pointer-events: none;
-  z-index: 30;
+  z-index: 60;
 }
 
 .fs-chat-toast {
@@ -4476,14 +4482,23 @@ input[type='range']::-moz-range-thumb {
   }
 
   .thought-bubble {
-    min-width: 74px;
-    max-width: 112px;
-    padding: 0.4rem 0.72rem 0.46rem;
+    min-width: 92px;
+    max-width: 132px;
+    min-height: 36px;
+    padding: 0.46rem 0.92rem 0.54rem;
     font-size: 0.62rem;
   }
 
+  .thought-bubble.thought-bubble-empty {
+    min-width: 24px;
+    min-height: 24px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+  }
+
   .thought-bubble-text {
-    max-width: 82px;
+    max-width: 92px;
   }
 
   .thought-side-left {
@@ -4509,12 +4524,27 @@ input[type='range']::-moz-range-thumb {
   .friend-search-input {
     flex: 1;
     width: auto;
-    font-size: 0.82rem;
+    font-size: 16px;
   }
 
+  input,
+  textarea,
+  select,
   .retro-input,
+  .suite-chat-input,
+  .thought-editor-input,
   .password-row input {
-    font-size: 0.82rem;
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  label.clickable,
+  .icon-box-btn,
+  .switch-mode-btn,
+  .msg-reaction-pill,
+  .msg-react-trigger {
+    touch-action: manipulation;
   }
 }
 
