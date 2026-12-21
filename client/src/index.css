@@ -33,8 +33,8 @@
       transparent 36px),
     linear-gradient(160deg, #0c0b1a 0%, #171530 45%, #090813 100%);
   --glass-blur: blur(10px) saturate(145%);
-  --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-pane: 8px;
   --radius-ctl: 6px;
 }
