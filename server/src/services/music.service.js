@@ -267,21 +267,26 @@ export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
     const stamp = `yt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const outputTemplate = path.join(musicDir, `${stamp}.%(ext)s`);
     let stdout;
+    const ytArgs = [
+        '--no-playlist',
+        '--js-runtimes', `node:${process.execPath}`,
+        '--max-filesize', maxFileSize,
+        '--match-filter', `duration <= ${maxDurationSec}`,
+        '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
+        '--no-warnings',
+        '--no-simulate',
+        '--print-json',
+        '-o', outputTemplate,
+    ];
+    if (process.env.YTDLP_COOKIES_FILE && fsSync.existsSync(process.env.YTDLP_COOKIES_FILE)) {
+        ytArgs.push('--cookies', process.env.YTDLP_COOKIES_FILE);
+    }
+    ytArgs.push(resolved.target);
+
     try {
         ({ stdout } = await runFile(
             YTDLP_BIN,
-            [
-                '--no-playlist',
-                '--js-runtimes', `node:${process.execPath}`,
-                '--max-filesize', maxFileSize,
-                '--match-filter', `duration <= ${maxDurationSec}`,
-                '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio',
-                '--no-warnings',
-                '--no-simulate',
-                '--print-json',
-                '-o', outputTemplate,
-                resolved.target,
-            ],
+            ytArgs,
             { maxBuffer: 10 * 1024 * 1024 }
         ));
     } catch (err) {
