@@ -194,32 +194,53 @@ describe('Room Suite v2 — Shared Backgrounds, Chat Images & Disk Cleanup', () 
         await transferRoomOwnership(guest.id, room.id, admin.id);
     });
 
-    it('tracks room message streaks across consecutive days and toggles message emoji reactions', async () => {
-        const msg = await createRoomMessage(admin.id, room.id, { content: 'streak day 1!' });
-        expect(msg.streakCount).toBeGreaterThanOrEqual(1);
+    it('tracks two-way room message streaks across consecutive days and toggles message emoji reactions', async () => {
+        // Start clean so earlier tests in this file don't pre-populate today's senders
+        await db('messages').where({ room_id: room.id }).del();
+        await db('rooms').where({ id: room.id }).update({ streak_count: 0, streak_last_day: null });
+
+        // One person messaging alone (even multiple times) must NOT fire a streak
+        const solo1 = await createRoomMessage(admin.id, room.id, { content: 'anyone here?' });
+        const solo2 = await createRoomMessage(admin.id, room.id, { content: 'still alone' });
+        expect(solo1.streakCount).toBe(0);
+        expect(solo1.streakChanged).toBe(false);
+        expect(solo2.streakCount).toBe(0);
+        expect(solo2.streakChanged).toBe(false);
+
+        // Second member replies -> streak fires to Day 1
+        const msg = await createRoomMessage(guest.id, room.id, { content: 'streak day 1!' });
+        expect(msg.streakCount).toBe(1);
+        expect(msg.streakChanged).toBe(true);
 
         // Same day does not double-count
         const sameDay = await bumpRoomStreak(room.id);
         expect(sameDay.changed).toBe(false);
 
-        // Simulate yesterday's streak -> bumping today increments by 1
+        // Simulate yesterday's 4-day streak with only 1 sender today -> keeps 4 visible, doesn't bump yet
         const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        await db('messages').where({ room_id: room.id }).del();
         await db('rooms').where({ id: room.id }).update({ streak_count: 4, streak_last_day: yesterday });
-        const nextDay = await bumpRoomStreak(room.id);
-        expect(nextDay).toEqual({ streakCount: 5, changed: true });
+        const waitingForPartner = await createRoomMessage(admin.id, room.id, { content: 'morning!' });
+        expect(waitingForPartner.streakCount).toBe(4);
+        expect(waitingForPartner.streakChanged).toBe(false);
+
+        // Partner replies -> bumps 4 -> 5
+        const partnerReply = await createRoomMessage(guest.id, room.id, { content: 'morning back!' });
+        expect(partnerReply.streakCount).toBe(5);
+        expect(partnerReply.streakChanged).toBe(true);
 
         // Reactions: outsider blocked, member toggles on & off, getRoomMessages includes reactions
-        await expect(toggleMessageReaction(outsider.id, msg.id, '🔥')).rejects.toMatchObject({ status: 403 });
-        await expect(toggleMessageReaction(guest.id, msg.id, '   ')).rejects.toMatchObject({ status: 400 });
+        await expect(toggleMessageReaction(outsider.id, partnerReply.id, '🔥')).rejects.toMatchObject({ status: 403 });
+        await expect(toggleMessageReaction(guest.id, partnerReply.id, '   ')).rejects.toMatchObject({ status: 400 });
 
-        const added = await toggleMessageReaction(guest.id, msg.id, '🔥');
+        const added = await toggleMessageReaction(guest.id, partnerReply.id, '🔥');
         expect(added.reactions).toEqual([{ emoji: '🔥', userId: guest.id }]);
 
         const history = await getRoomMessages(admin.id, room.id);
-        const target = history.find((m) => m.id === msg.id);
+        const target = history.find((m) => m.id === partnerReply.id);
         expect(target.reactions).toEqual([{ emoji: '🔥', userId: guest.id }]);
 
-        const removed = await toggleMessageReaction(guest.id, msg.id, '🔥');
+        const removed = await toggleMessageReaction(guest.id, partnerReply.id, '🔥');
         expect(removed.reactions).toEqual([]);
     });
 

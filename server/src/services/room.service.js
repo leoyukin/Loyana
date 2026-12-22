@@ -47,6 +47,17 @@ export async function bumpRoomStreak(roomId) {
         };
     }
 
+    const startOfToday = `${today} 00:00:00`;
+
+    const todaysSenders = await db('messages').where({ room_id: roomId, }).andWhere('created_at', '>=', startOfToday).whereNull('deleted_at').distinct('sender_id');
+
+    if (todaysSenders.length < 2) {
+        return {
+            streakCount: getEffectiveStreak(room),
+            changed: false,
+        }
+    }
+
     const nextCount = room.streak_last_day === yesterday ? (room.streak_count || 0) + 1 : 1;
 
     await db('rooms').where({ id: roomId }).update({
