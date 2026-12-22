@@ -603,14 +603,20 @@ export default function RoomSuite({
         const req = el.requestFullscreen || el.webkitRequestFullscreen;
         if (typeof req === 'function') {
             try {
-                await Promise.resolve(req.call(el));
-                return;
+                const res = req.call(el);
+                if (res && typeof res.then === 'function') {
+                    await res;
+                } else {
+                    await new Promise((r) => setTimeout(r, 120));
+                }
+                if (document.fullscreenElement || document.webkitFullscreenElement) {
+                    return;
+                }
             } catch {
-                // Fall back below for mobile/iOS browsers that reject div fullscreen
+                // Fall back below for Safari / iOS browsers that reject div fullscreen
             }
         }
-        // Use CSS pseudo-fullscreen instead of native video.webkitEnterFullscreen()
-        // so the fullscreen chat overlay & controls remain visible on iOS/mobile.
+        // Use CSS pseudo-fullscreen so the fullscreen chat overlay & controls stay visible on Safari/iOS.
         setPseudoFullscreen(true);
     }
 
@@ -1033,37 +1039,39 @@ export default function RoomSuite({
                         ref={viewportRef}
                         className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''} ${pseudoFullscreen ? 'suite-viewport-fullscreen' : ''}`}
                     >
-                        {liveState.mode === 'neko' && (
+                        <div className="suite-viewport-actions">
+                            {liveState.mode === 'neko' && (
+                                <button
+                                    type="button"
+                                    className={`role-pill clickable suite-neko-ctrl-pill ${isHoldingNeko ? 'role-pill-online' : ''}`}
+                                    onClick={handleTakeControl}
+                                    title="Take Neko browser keyboard & mouse control"
+                                >
+                                    <MouseIcon size={13} />
+                                    <span>{isHoldingNeko ? 'holding ctrl' : 'take ctrl'}</span>
+                                </button>
+                            )}
+                            {liveState.mode === 'obs' && !amIObsStreamer && (
+                                <button
+                                    type="button"
+                                    className="role-pill clickable suite-neko-ctrl-pill"
+                                    onClick={reconnectObs}
+                                    title="Reconnect OBS video stream"
+                                >
+                                    <RepeatIcon size={13} />
+                                    <span>sync</span>
+                                </button>
+                            )}
                             <button
                                 type="button"
-                                className={`role-pill clickable suite-neko-ctrl-pill ${isHoldingNeko ? 'role-pill-online' : ''}`}
-                                onClick={handleTakeControl}
-                                title="Take Neko browser keyboard & mouse control"
+                                className={`role-pill clickable suite-fullscreen-btn ${isFullscreen ? 'icon-box-btn-active' : ''}`}
+                                onClick={toggleFullscreen}
+                                title={isFullscreen ? 'Exit Fullscreen' : 'Toggle Fullscreen'}
+                                aria-pressed={isFullscreen}
                             >
-                                <MouseIcon size={13} />
-                                <span>{isHoldingNeko ? 'holding ctrl' : 'take ctrl'}</span>
+                                <MaximizeIcon />
                             </button>
-                        )}
-                        {liveState.mode === 'obs' && !amIObsStreamer && (
-                            <button
-                                type="button"
-                                className="role-pill clickable suite-neko-ctrl-pill"
-                                onClick={reconnectObs}
-                                title="Reconnect OBS video stream"
-                            >
-                                <RepeatIcon size={13} />
-                                <span>sync</span>
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            className={`role-pill clickable suite-fullscreen-btn ${isFullscreen ? 'icon-box-btn-active' : ''}`}
-                            onClick={toggleFullscreen}
-                            title={isFullscreen ? 'Exit Fullscreen' : 'Toggle Fullscreen'}
-                            aria-pressed={isFullscreen}
-                        >
-                            <MaximizeIcon />
-                        </button>
+                        </div>
                         {liveState.mode === 'idle' && (
                             <div className="suite-standby">
                                 <div className="hub-badge">no activity</div>
