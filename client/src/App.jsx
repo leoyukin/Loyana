@@ -4,6 +4,7 @@ import { getMe } from "./api/auth.js";
 import AuthWindow from "./components/AuthWindow.jsx";
 import MainHub from "./components/MainHub.jsx";
 import NotFoundScreen from "./components/NotFoundScreen.jsx";
+import Ps2Orbs from "./components/Ps2Orbs.jsx";
 
 
 function App() {
@@ -57,11 +58,14 @@ function App() {
   if (authChecking) {
     return (
       <div className="page-center">
-        <div className="hub-badge">
-          [booting loyana-hub
-          <span className="wave-dot">.</span>
-          <span className="wave-dot">.</span>
-          <span className="wave-dot">.</span>]
+        <div className="ps2-boot-stack">
+          <Ps2Orbs size={88} />
+          <div className="hub-badge">
+            [booting loyana-hub
+            <span className="wave-dot">.</span>
+            <span className="wave-dot">.</span>
+            <span className="wave-dot">.</span>]
+          </div>
         </div>
       </div>
     );

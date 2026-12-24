@@ -34,6 +34,7 @@
     linear-gradient(160deg, #0c0b1a 0%, #171530 45%, #090813 100%);
   --glass-blur: blur(10px) saturate(145%);
   --font-ui: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-y2k: 'Chakra Petch', 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius-pane: 8px;
   --radius-ctl: 6px;
@@ -76,39 +77,75 @@
 }
 
 :root[data-theme='sakura'] {
-  --bg-page: #180d16;
-  --bg-outer: rgba(34, 18, 30, 0.46);
-  --bg-window: rgba(38, 20, 34, 0.4);
-  --bg-crust: rgba(26, 13, 24, 0.36);
-  --bg-stage: rgba(16, 9, 15, 0.54);
-  --bg-elevated: rgba(68, 36, 58, 0.48);
-  --border-dim: rgba(248, 178, 206, 0.2);
-  --border-bright: rgba(255, 198, 222, 0.44);
-  --pane-outline-glow: 0 0 0 1px rgba(255, 192, 218, 0.09), 0 8px 28px rgba(18, 8, 15, 0.45);
-  --accent-blue: #ff9ec0;
-  --accent-dim-blue: rgba(255, 158, 192, 0.24);
-  --accent-lavender: #ffc4da;
-  --accent-warm: #f7cfa0;
-  --status-online: #7ec4cf;
-  --status-error: #ff7e8b;
-  --text-main: #fff0f5;
-  --text-muted: #c8a2b4;
-  --grid-dot: rgba(255, 182, 210, 0.08);
-  --banner-grad: linear-gradient(135deg, rgba(64, 30, 52, 0.72) 0%, rgba(92, 44, 74, 0.58) 55%, rgba(28, 14, 24, 0.76) 100%);
+  --bg-page: #edd7de;
+  --bg-outer: rgba(249, 232, 238, 0.56);
+  --bg-window: rgba(246, 224, 232, 0.48);
+  --bg-crust: rgba(239, 212, 222, 0.54);
+  --bg-stage: rgba(235, 206, 217, 0.56);
+  --bg-elevated: rgba(244, 216, 226, 0.62);
+  --border-dim: rgba(64, 30, 44, 0.16);
+  --border-bright: rgba(118, 48, 76, 0.36);
+  --pane-outline-glow: inset 0 1px 0 rgba(255, 248, 251, 0.55), 0 8px 24px rgba(54, 22, 36, 0.14);
+  --accent-blue: #9e4363;
+  --accent-dim-blue: rgba(184, 86, 120, 0.18);
+  --accent-lavender: #b85678;
+  --accent-warm: #a65c6b;
+  --status-online: #2e8784;
+  --status-error: #b83850;
+  --text-main: #23141a;
+  --text-muted: #6e4c59;
+  --grid-dot: rgba(96, 40, 62, 0.08);
+  --banner-grad: linear-gradient(135deg, rgba(236, 202, 214, 0.88) 0%, rgba(249, 226, 234, 0.8) 55%, rgba(220, 182, 196, 0.9) 100%);
   --hub-wallpaper-veil: linear-gradient(180deg,
-      rgba(32, 14, 28, 0.24) 0%,
-      rgba(42, 18, 36, 0.36) 55%,
-      rgba(20, 9, 18, 0.52) 100%);
+      rgba(246, 220, 230, 0.28) 0%,
+      rgba(238, 206, 218, 0.4) 55%,
+      rgba(226, 190, 205, 0.54) 100%);
   --atmo-bg:
-    radial-gradient(ellipse 65% 55% at 16% 14%, rgba(212, 108, 152, 0.34) 0%, transparent 70%),
-    radial-gradient(ellipse 58% 60% at 84% 80%, rgba(164, 82, 126, 0.28) 0%, transparent 72%),
+    radial-gradient(ellipse 65% 55% at 16% 14%, rgba(224, 140, 172, 0.34) 0%, transparent 70%),
+    radial-gradient(ellipse 58% 60% at 84% 80%, rgba(196, 120, 152, 0.26) 0%, transparent 72%),
     repeating-linear-gradient(-58deg,
-      rgba(255, 182, 210, 0.045) 0px,
-      rgba(255, 182, 210, 0.045) 2px,
+      rgba(104, 42, 66, 0.03) 0px,
+      rgba(104, 42, 66, 0.03) 2px,
       transparent 2px,
-      transparent 36px),
-    linear-gradient(160deg, #1b0e18 0%, #2e1729 45%, #120910 100%);
-  --glass-blur: blur(10px) saturate(145%);
+      transparent 38px),
+    linear-gradient(160deg, #f5e2e8 0%, #ebd0d9 50%, #f2dce3 100%);
+  --glass-blur: blur(12px) saturate(140%);
+}
+
+:root[data-theme='sky-mist'] {
+  --bg-page: #d8e5f2;
+  --bg-outer: rgba(232, 242, 252, 0.56);
+  --bg-window: rgba(224, 237, 250, 0.48);
+  --bg-crust: rgba(212, 228, 245, 0.54);
+  --bg-stage: rgba(206, 223, 242, 0.56);
+  --bg-elevated: rgba(216, 232, 248, 0.62);
+  --border-dim: rgba(28, 44, 72, 0.16);
+  --border-bright: rgba(54, 86, 138, 0.36);
+  --pane-outline-glow: inset 0 1px 0 rgba(246, 251, 255, 0.6), 0 8px 24px rgba(20, 36, 62, 0.14);
+  --accent-blue: #3b63a3;
+  --accent-dim-blue: rgba(74, 120, 194, 0.18);
+  --accent-lavender: #4f79bf;
+  --accent-warm: #58729e;
+  --status-online: #25878a;
+  --status-error: #bf445d;
+  --text-main: #131c28;
+  --text-muted: #4b5d78;
+  --grid-dot: rgba(34, 58, 96, 0.08);
+  --banner-grad: linear-gradient(135deg, rgba(200, 218, 240, 0.88) 0%, rgba(226, 238, 252, 0.82) 55%, rgba(182, 204, 232, 0.9) 100%);
+  --hub-wallpaper-veil: linear-gradient(180deg,
+      rgba(220, 234, 249, 0.28) 0%,
+      rgba(206, 224, 244, 0.4) 55%,
+      rgba(190, 212, 236, 0.54) 100%);
+  --atmo-bg:
+    radial-gradient(ellipse 65% 55% at 16% 14%, rgba(132, 174, 230, 0.34) 0%, transparent 70%),
+    radial-gradient(ellipse 58% 60% at 84% 80%, rgba(114, 152, 214, 0.26) 0%, transparent 72%),
+    repeating-linear-gradient(-58deg,
+      rgba(36, 62, 102, 0.03) 0px,
+      rgba(36, 62, 102, 0.03) 2px,
+      transparent 2px,
+      transparent 38px),
+    linear-gradient(160deg, #e4eef9 0%, #d2e1f1 50%, #dfebf7 100%);
+  --glass-blur: blur(12px) saturate(140%);
 }
 
 :root[data-theme='white-shade'] {
@@ -120,7 +157,7 @@
   --bg-elevated: rgba(222, 228, 242, 0.94);
   --border-dim: rgba(28, 34, 52, 0.11);
   --border-bright: rgba(28, 34, 52, 0.24);
-  --pane-outline-glow: 0 0 0 1px rgba(255, 255, 255, 0.42), 0 8px 26px rgba(18, 24, 42, 0.12);
+  --pane-outline-glow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 8px 26px rgba(18, 24, 42, 0.12);
   --accent-blue: #4c62c4;
   --accent-dim-blue: rgba(76, 98, 196, 0.16);
   --accent-lavender: #667ad6;
@@ -201,15 +238,25 @@ body {
   font-size: 14px;
   line-height: 1.45;
   min-height: 100dvh;
+  transition: background-color 0.34s ease, color 0.24s ease;
 }
 
+.hub-badge,
+.room-title,
+.enter-btn,
+.switch-mode-btn,
+.palette-btn,
 .top-pill,
+.modal-name-box b {
+  font-family: var(--font-y2k);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
 .version-pill,
 .server-telemetry,
 .role-pill,
 .role-pill-room,
-.hub-badge,
-.palette-btn,
 .tui-mini-btn,
 .admin-dock,
 .suite-obs-code,
@@ -351,56 +398,60 @@ input[type='range']::-moz-range-thumb {
   animation-delay: 0.4s;
 }
 
-.ps2-dots {
+.ps2-orbs-canvas {
+  display: block;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.ps2-boot-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ps2-mini-orbs {
   display: inline-flex;
-  gap: 3px;
-  margin-left: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.42rem;
   vertical-align: middle;
+  color: rgba(255, 255, 255, 0.72);
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.35));
+  animation: ps2-orbit-spin 2.4s linear infinite;
 }
 
-.ps2-dots i {
-  width: 3px;
-  height: 3px;
-  background: var(--accent-blue);
-  opacity: 0.2;
-  animation: ps2-chase 1.2s ease-in-out infinite;
+.ps2-mini-dot {
+  fill: #ffffff;
 }
 
-.ps2-dots i:nth-child(2) {
-  animation-delay: 0.12s;
+:root[data-theme='sakura'] .ps2-mini-orbs,
+:root[data-theme='sky-mist'] .ps2-mini-orbs,
+:root[data-theme='white-shade'] .ps2-mini-orbs {
+  color: rgba(22, 20, 24, 0.72);
+  filter: none;
 }
 
-.ps2-dots i:nth-child(3) {
-  animation-delay: 0.24s;
+:root[data-theme='sakura'] .ps2-mini-dot,
+:root[data-theme='sky-mist'] .ps2-mini-dot,
+:root[data-theme='white-shade'] .ps2-mini-dot {
+  fill: #18161a;
 }
 
-.ps2-dots i:nth-child(4) {
-  animation-delay: 0.36s;
-}
-
-.ps2-dots i:nth-child(5) {
-  animation-delay: 0.48s;
-}
-
-@keyframes ps2-chase {
-
-  0%,
-  60%,
-  100% {
-    opacity: 0.2;
-    box-shadow: none;
+@keyframes ps2-orbit-spin {
+  from {
+    transform: rotate(0deg);
   }
 
-  25% {
-    opacity: 1;
-    box-shadow: 0 0 6px var(--accent-blue);
+  to {
+    transform: rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ps2-dots i {
+  .ps2-mini-orbs {
     animation: none;
-    opacity: 0.6;
   }
 }
 
@@ -646,6 +697,20 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--border-bright);
   border-radius: var(--radius-pane);
   padding: 1.15rem;
+  background-clip: padding-box;
+  overflow: hidden;
+}
+
+.auth-window {
+  width: 100%;
+  max-width: 408px;
+  padding-top: 0.65rem;
+}
+
+.auth-win-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.45rem;
 }
 
 .window-header {
@@ -758,9 +823,41 @@ input[type='range']::-moz-range-thumb {
 }
 
 .hub-with-wallpaper {
-  background-image: var(--hub-wallpaper-veil), url('/hub-bg.jpg');
+  background-image: var(--hub-wallpaper-veil), var(--hub-bg-image, url('/hub-bg.jpg'));
   background-size: cover;
   background-position: center bottom;
+}
+
+@keyframes hub-bg-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hub-bg-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center bottom;
+  animation: hub-bg-fade-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hub-topbar,
+.left-rail,
+.rooms-window,
+.admin-dock,
+.dm-pane,
+.tui-modal,
+.inner-window,
+.suite-left-col,
+.suite-center-col,
+.suite-right-col {
+  transition: background 0.34s ease, background-color 0.34s ease, border-color 0.28s ease, color 0.24s ease;
 }
 
 .hub-topbar {
@@ -1237,6 +1334,10 @@ input[type='range']::-moz-range-thumb {
   background: transparent;
   padding-left: 0;
   padding-right: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .rooms-grid {
@@ -1522,7 +1623,68 @@ input[type='range']::-moz-range-thumb {
 .settings-theme-section {
   display: flex;
   flex-direction: column;
+  gap: 0.3rem;
+}
+
+.settings-accordion-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.48rem 0.65rem;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-ctl);
+  color: var(--text-main);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.settings-accordion-trigger:hover:not(:disabled) {
+  border-color: var(--border-bright);
+  background: var(--bg-elevated);
+}
+
+.settings-accordion-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.settings-accordion-current {
+  display: inline-flex;
+  align-items: center;
   gap: 0.4rem;
+  font-family: var(--font-y2k);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.settings-accordion-chevron {
+  display: inline-block;
+  font-size: 0.76rem;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settings-accordion-chevron.open {
+  transform: rotate(180deg);
+}
+
+.settings-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.settings-accordion-body.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.settings-accordion-inner {
+  overflow: hidden;
+  padding-top: 0.1rem;
 }
 
 .settings-theme-grid {
@@ -3489,6 +3651,7 @@ input[type='range']::-moz-range-thumb {
 .sticker-popover {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+  background-clip: padding-box;
   border-color: var(--border-bright);
   box-shadow: var(--pane-outline-glow);
 }
@@ -3633,27 +3796,27 @@ input[type='range']::-moz-range-thumb {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-/* [SAKURA] — Blossom-rose / orchid / warm-peach translucent glass */
+/* [SAKURA] — Vintage halftone blush-pink / sakura parchment & charcoal ink */
 :root[data-theme='sakura'] .hub-topbar,
 :root[data-theme='sakura'] .suite-col-header,
 :root[data-theme='sakura'] .suite-stage-topbar,
 :root[data-theme='sakura'] .rooms-window>.window-header {
-  background: linear-gradient(90deg, rgba(84, 34, 62, 0.56) 0%, rgba(56, 26, 52, 0.44) 55%, rgba(78, 36, 58, 0.52) 100%);
-  box-shadow: inset 0 -1px 0 rgba(255, 198, 222, 0.14);
+  background: linear-gradient(90deg, rgba(248, 226, 234, 0.62) 0%, rgba(242, 214, 225, 0.54) 55%, rgba(248, 226, 234, 0.62) 100%);
+  box-shadow: inset 0 -1px 0 rgba(96, 40, 62, 0.1);
 }
 
 :root[data-theme='sakura'] .left-rail,
 :root[data-theme='sakura'] .suite-left-col,
 :root[data-theme='sakura'] .suite-right-col,
 :root[data-theme='sakura'] .dm-pane {
-  background: linear-gradient(175deg, rgba(64, 28, 52, 0.52) 0%, rgba(36, 17, 34, 0.44) 55%, rgba(52, 22, 44, 0.5) 100%);
-  box-shadow: inset 1px 0 0 rgba(255, 206, 228, 0.08);
+  background: linear-gradient(175deg, rgba(248, 226, 234, 0.56) 0%, rgba(240, 212, 224, 0.48) 55%, rgba(246, 222, 232, 0.54) 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 246, 250, 0.45);
 }
 
 :root[data-theme='sakura'] .rooms-window,
 :root[data-theme='sakura'] .suite-center-col,
 :root[data-theme='sakura'] .inner-window {
-  background: linear-gradient(155deg, rgba(58, 24, 48, 0.44) 0%, rgba(28, 13, 28, 0.36) 52%, rgba(62, 28, 50, 0.42) 100%);
+  background: linear-gradient(155deg, rgba(246, 224, 232, 0.46) 0%, rgba(238, 210, 222, 0.38) 52%, rgba(246, 224, 232, 0.44) 100%);
 }
 
 :root[data-theme='sakura'] .tui-modal,
@@ -3662,8 +3825,8 @@ input[type='range']::-moz-range-thumb {
 :root[data-theme='sakura'] .sticker-popover,
 :root[data-theme='sakura'] .suite-settings-modal,
 :root[data-theme='sakura'] .toast-banner {
-  background: linear-gradient(148deg, rgba(78, 34, 60, 0.58) 0%, rgba(38, 17, 36, 0.48) 58%, rgba(86, 38, 62, 0.54) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 218, 235, 0.2), var(--pane-outline-glow);
+  background: linear-gradient(148deg, rgba(252, 236, 242, 0.78) 0%, rgba(244, 220, 230, 0.72) 58%, rgba(250, 232, 239, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 251, 0.65), var(--pane-outline-glow);
 }
 
 :root[data-theme='sakura'] .suite-section,
@@ -3673,23 +3836,121 @@ input[type='range']::-moz-range-thumb {
 :root[data-theme='sakura'] .macos-player-mini,
 :root[data-theme='sakura'] .room-card,
 :root[data-theme='sakura'] .adjust-box {
-  background: linear-gradient(145deg, rgba(84, 38, 64, 0.4) 0%, rgba(34, 15, 32, 0.34) 60%, rgba(92, 42, 66, 0.36) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 218, 235, 0.14);
+  background: linear-gradient(145deg, rgba(250, 232, 239, 0.6) 0%, rgba(240, 214, 225, 0.5) 60%, rgba(248, 228, 236, 0.56) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 251, 0.55);
 }
 
 :root[data-theme='sakura'] .room-card:hover {
-  background: linear-gradient(145deg, rgba(112, 50, 82, 0.52) 0%, rgba(56, 24, 52, 0.44) 60%, rgba(124, 56, 84, 0.48) 100%);
+  background: linear-gradient(145deg, rgba(254, 240, 246, 0.76) 0%, rgba(246, 224, 234, 0.66) 60%, rgba(252, 236, 242, 0.72) 100%);
 }
 
 :root[data-theme='sakura'] .enter-btn,
 :root[data-theme='sakura'] .palette-btn-active,
 :root[data-theme='sakura'] .macos-ctl-active {
-  background: linear-gradient(135deg, rgba(255, 158, 192, 0.34) 0%, rgba(247, 207, 160, 0.24) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 232, 242, 0.24);
+  background: linear-gradient(135deg, rgba(184, 86, 120, 0.24) 0%, rgba(158, 67, 99, 0.16) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 250, 0.55);
 }
 
+:root[data-theme='sakura'] body::after,
 :root[data-theme='white-shade'] body::after {
-  opacity: 0.14;
+  opacity: 0.12;
+}
+
+:root[data-theme='sakura'] .role-pill-room {
+  background: rgba(252, 236, 242, 0.85);
+  color: var(--text-main);
+}
+
+:root[data-theme='sakura'] .suite-with-wallpaper {
+  --bg-outer: rgba(249, 232, 238, 0.48);
+  --bg-window: rgba(246, 224, 232, 0.42);
+  --bg-crust: rgba(239, 212, 222, 0.48);
+  --bg-stage: rgba(235, 206, 217, 0.36);
+  --bg-elevated: rgba(244, 216, 226, 0.56);
+}
+
+:root[data-theme='sakura'] .suite-with-wallpaper .suite-left-col,
+:root[data-theme='sakura'] .suite-with-wallpaper .suite-center-col,
+:root[data-theme='sakura'] .suite-with-wallpaper .suite-right-col {
+  background: var(--bg-window);
+}
+
+/* [SKY MIST] — Vintage halftone powder-blue / icy parchment & slate ink */
+:root[data-theme='sky-mist'] .hub-topbar,
+:root[data-theme='sky-mist'] .suite-col-header,
+:root[data-theme='sky-mist'] .suite-stage-topbar,
+:root[data-theme='sky-mist'] .rooms-window>.window-header {
+  background: linear-gradient(90deg, rgba(226, 238, 250, 0.62) 0%, rgba(214, 230, 246, 0.54) 55%, rgba(226, 238, 250, 0.62) 100%);
+  box-shadow: inset 0 -1px 0 rgba(34, 58, 96, 0.1);
+}
+
+:root[data-theme='sky-mist'] .left-rail,
+:root[data-theme='sky-mist'] .suite-left-col,
+:root[data-theme='sky-mist'] .suite-right-col,
+:root[data-theme='sky-mist'] .dm-pane {
+  background: linear-gradient(175deg, rgba(226, 238, 250, 0.56) 0%, rgba(212, 228, 245, 0.48) 55%, rgba(222, 235, 248, 0.54) 100%);
+  box-shadow: inset 1px 0 0 rgba(246, 251, 255, 0.48);
+}
+
+:root[data-theme='sky-mist'] .rooms-window,
+:root[data-theme='sky-mist'] .suite-center-col,
+:root[data-theme='sky-mist'] .inner-window {
+  background: linear-gradient(155deg, rgba(224, 237, 250, 0.46) 0%, rgba(210, 226, 244, 0.38) 52%, rgba(224, 237, 250, 0.44) 100%);
+}
+
+:root[data-theme='sky-mist'] .tui-modal,
+:root[data-theme='sky-mist'] .profile-popover,
+:root[data-theme='sky-mist'] .notif-popover,
+:root[data-theme='sky-mist'] .sticker-popover,
+:root[data-theme='sky-mist'] .suite-settings-modal,
+:root[data-theme='sky-mist'] .toast-banner {
+  background: linear-gradient(148deg, rgba(236, 245, 254, 0.78) 0%, rgba(220, 234, 248, 0.72) 58%, rgba(232, 242, 252, 0.76) 100%);
+  box-shadow: inset 0 1px 0 rgba(248, 252, 255, 0.65), var(--pane-outline-glow);
+}
+
+:root[data-theme='sky-mist'] .suite-section,
+:root[data-theme='sky-mist'] .suite-box,
+:root[data-theme='sky-mist'] .suite-dock-card,
+:root[data-theme='sky-mist'] .macos-player,
+:root[data-theme='sky-mist'] .macos-player-mini,
+:root[data-theme='sky-mist'] .room-card,
+:root[data-theme='sky-mist'] .adjust-box {
+  background: linear-gradient(145deg, rgba(232, 242, 252, 0.6) 0%, rgba(214, 229, 246, 0.5) 60%, rgba(228, 239, 250, 0.56) 100%);
+  box-shadow: inset 0 1px 0 rgba(248, 252, 255, 0.55);
+}
+
+:root[data-theme='sky-mist'] .room-card:hover {
+  background: linear-gradient(145deg, rgba(240, 247, 255, 0.76) 0%, rgba(224, 236, 250, 0.66) 60%, rgba(236, 244, 254, 0.72) 100%);
+}
+
+:root[data-theme='sky-mist'] .enter-btn,
+:root[data-theme='sky-mist'] .palette-btn-active,
+:root[data-theme='sky-mist'] .macos-ctl-active {
+  background: linear-gradient(135deg, rgba(74, 120, 194, 0.24) 0%, rgba(59, 99, 163, 0.16) 100%);
+  box-shadow: inset 0 1px 0 rgba(246, 251, 255, 0.55);
+}
+
+:root[data-theme='sky-mist'] body::after {
+  opacity: 0.12;
+}
+
+:root[data-theme='sky-mist'] .role-pill-room {
+  background: rgba(236, 245, 254, 0.85);
+  color: var(--text-main);
+}
+
+:root[data-theme='sky-mist'] .suite-with-wallpaper {
+  --bg-outer: rgba(232, 242, 252, 0.48);
+  --bg-window: rgba(224, 237, 250, 0.42);
+  --bg-crust: rgba(212, 228, 245, 0.48);
+  --bg-stage: rgba(206, 223, 242, 0.36);
+  --bg-elevated: rgba(216, 232, 248, 0.56);
+}
+
+:root[data-theme='sky-mist'] .suite-with-wallpaper .suite-left-col,
+:root[data-theme='sky-mist'] .suite-with-wallpaper .suite-center-col,
+:root[data-theme='sky-mist'] .suite-with-wallpaper .suite-right-col {
+  background: var(--bg-window);
 }
 
 :root[data-theme='white-shade'] .role-pill-room {
@@ -3964,6 +4225,10 @@ input[type='range']::-moz-range-thumb {
   background: transparent;
   padding-left: 0;
   padding-right: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .streak-inline {

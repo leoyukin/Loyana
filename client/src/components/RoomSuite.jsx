@@ -17,6 +17,7 @@ import {
 import { updateThought } from '../api/profile.js';
 import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
+import Ps2Orbs from './Ps2Orbs.jsx';
 import MusicCapsule from './MusicCapsule.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
@@ -1074,6 +1075,7 @@ export default function RoomSuite({
                         </div>
                         {liveState.mode === 'idle' && (
                             <div className="suite-standby">
+                                <Ps2Orbs size={92} />
                                 <div className="hub-badge">no activity</div>
                                 <p className="server-telemetry">
                                     start neko or start streaming from the left panel
@@ -1092,6 +1094,7 @@ export default function RoomSuite({
                                 />
                             ) : (
                                 <div className="suite-standby">
+                                    <Ps2Orbs size={84} />
                                     <div className="hub-badge">
                                         starting neko <LoadingDots />
                                     </div>
@@ -1120,6 +1123,7 @@ export default function RoomSuite({
                                     />
                                 ) : (
                                     <div className="suite-standby">
+                                        <Ps2Orbs size={84} />
                                         <div className="hub-badge">
                                             connecting stream <LoadingDots />
                                         </div>

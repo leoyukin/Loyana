@@ -59,7 +59,10 @@ export default function AuthWindow({ onAuthSuccess }) {
 
     return (
         <div className="page-center">
-            <div className="inner-window">
+            <div className="inner-window auth-window">
+                <div className="auth-win-bar">
+                    <div className="win-controls">─ □ ×</div>
+                </div>
                 <div className="window-header">
                     <div className="hub-badge">
                         [loyana // {headerMode}
@@ -67,7 +70,6 @@ export default function AuthWindow({ onAuthSuccess }) {
                         <span className="wave-dot">.</span>
                         <span className="wave-dot">.</span>]
                     </div>
-                    <div className="win-controls">─ □ ×</div>
                 </div>
 
                 {error && <div className="error-banner">[! ERROR]: {error}</div>}

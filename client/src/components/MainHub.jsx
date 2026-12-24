@@ -44,11 +44,17 @@ const DEFAULT_AVATAR_URL = '/default-avatar.svg';
 const THEME_OPTIONS = [
     { id: 'y2k', label: 'Y2K', swatch: '#9da6f7' },
     { id: 'dark', label: 'NIGHT', swatch: '#282830' },
-    { id: 'sakura', label: 'SAKURA', swatch: '#ff9ec0' },
+    { id: 'sakura', label: 'SAKURA', swatch: '#f2b8cb' },
+    { id: 'sky-mist', label: 'SKY MIST', swatch: '#9bc0ef' },
     { id: 'white-shade', label: 'WHITE SHADE', swatch: '#eef1f7' },
     { id: 'midnight-ivy', label: 'MIDNIGHT IVY', swatch: '#7e94ee' },
 ];
 const VALID_THEME_IDS = new Set(THEME_OPTIONS.map((t) => t.id));
+const HUB_BG_OPTIONS = [
+    { id: 'default', label: 'BG 1', url: '/hub-bg.jpg' },
+    { id: 'bg2', label: 'BG 2', url: '/hub-bg2.jpg' },
+];
+const VALID_HUB_BG_IDS = new Set(HUB_BG_OPTIONS.map((b) => b.id));
 
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -62,10 +68,14 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     // Sidebar
     const [sidebarExpanded, setSidebarExpanded] = useState(() => window.innerWidth > 900);
     const [mobileRailOpen, setMobileRailOpen] = useState(false);
-    // Palette state ('y2k' | 'dark' | 'sakura' | 'white-shade' | 'midnight-ivy')
+    // Palette state ('y2k' | 'dark' | 'sakura' | 'sky-mist' | 'white-shade' | 'midnight-ivy')
     const [palette, setPalette] = useState(() => {
         const saved = localStorage.getItem('loyana_palette');
         return VALID_THEME_IDS.has(saved) ? saved : 'y2k';
+    });
+    const [hubBg, setHubBg] = useState(() => {
+        const saved = localStorage.getItem('loyana_hub_bg');
+        return VALID_HUB_BG_IDS.has(saved) ? saved : 'default';
     });
     const [glassEnabled, setGlassEnabled] = useState(() => localStorage.getItem('loyana_glass') !== 'false');
     const [rainEnabled, setRainEnabled] = useState(() => localStorage.getItem('loyana_rain') === 'true');
@@ -79,6 +89,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [showNotifications, setShowNotifications] = useState(false);
     const [showTicketModal, setShowTicketModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
+    const [settingsAccordion, setSettingsAccordion] = useState(null);
     const [showAdminConsole, setShowAdminConsole] = useState(user.role === 'admin');
     const [selectedProfile, setSelectedProfile] = useState(null);
     const [canEditModal, setCanEditModal] = useState(false);
@@ -500,9 +511,23 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     }
 
     const myLiveStatus = getStatus(myProfile);
+    const activeThemeOption = THEME_OPTIONS.find((t) => t.id === palette) || THEME_OPTIONS[0];
+    const activeHubBgOption = HUB_BG_OPTIONS.find((b) => b.id === hubBg) || HUB_BG_OPTIONS[0];
+    const showHubWallpaper = !activeRoom && glassEnabled;
 
     return (
-        <div className={`hub-outer ${!activeRoom ? 'hub-with-wallpaper' : ''}`}>
+        <div
+            className={`hub-outer ${showHubWallpaper ? 'hub-with-wallpaper' : ''}`}
+            style={showHubWallpaper ? { '--hub-bg-image': `url('${activeHubBgOption.url}')` } : undefined}
+        >
+            {showHubWallpaper && (
+                <div
+                    key={activeHubBgOption.id}
+                    className="hub-bg-fade"
+                    style={{ backgroundImage: `var(--hub-wallpaper-veil), url('${activeHubBgOption.url}')` }}
+                    aria-hidden="true"
+                />
+            )}
             {glassEnabled && rainEnabled && <RainOverlay theme={palette} />}
             {onekoMode !== 'off' && <OnekoPet variant={onekoMode} />}
             {/* Top TUI Status Bar */}
@@ -1041,19 +1066,85 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             </div>
                         </div>
                         <div className="settings-theme-section">
-                            <span className="suite-section-title">// theme</span>
-                            <div className="settings-theme-grid">
-                                {THEME_OPTIONS.map((t) => (
-                                    <button
-                                        key={t.id}
-                                        type="button"
-                                        className={`settings-theme-btn ${palette === t.id ? 'settings-theme-btn-active' : ''}`}
-                                        onClick={() => setPalette(t.id)}
-                                    >
-                                        <span className="theme-swatch" style={{ background: t.swatch }} />
-                                        <span>{t.label}</span>
-                                    </button>
-                                ))}
+                            <button
+                                type="button"
+                                className="settings-accordion-trigger"
+                                onClick={() => setSettingsAccordion((prev) => (prev === 'theme' ? null : 'theme'))}
+                                aria-expanded={settingsAccordion === 'theme'}
+                            >
+                                <span className="suite-section-title">// theme</span>
+                                <span className="settings-accordion-current">
+                                    <span className="theme-swatch" style={{ background: activeThemeOption.swatch }} />
+                                    <span>{activeThemeOption.label}</span>
+                                    <span className={`settings-accordion-chevron ${settingsAccordion === 'theme' ? 'open' : ''}`}>▾</span>
+                                </span>
+                            </button>
+                            <div className={`settings-accordion-body ${settingsAccordion === 'theme' ? 'open' : ''}`}>
+                                <div className="settings-accordion-inner">
+                                    <div className="settings-theme-grid">
+                                        {THEME_OPTIONS.map((t) => (
+                                            <button
+                                                key={t.id}
+                                                type="button"
+                                                className={`settings-theme-btn ${palette === t.id ? 'settings-theme-btn-active' : ''}`}
+                                                onClick={() => setPalette(t.id)}
+                                            >
+                                                <span className="theme-swatch" style={{ background: t.swatch }} />
+                                                <span>{t.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="settings-theme-section">
+                            <button
+                                type="button"
+                                disabled={!glassEnabled}
+                                className="settings-accordion-trigger"
+                                onClick={() => setSettingsAccordion((prev) => (prev === 'wallpaper' ? null : 'wallpaper'))}
+                                aria-expanded={glassEnabled && settingsAccordion === 'wallpaper'}
+                                title={!glassEnabled ? 'Turn on glass effect to change wallpaper' : undefined}
+                            >
+                                <span className="suite-section-title">// hub wallpaper</span>
+                                <span className="settings-accordion-current">
+                                    {glassEnabled ? (
+                                        <>
+                                            <span
+                                                className="theme-swatch"
+                                                style={{ backgroundImage: `url('${activeHubBgOption.url}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                                            />
+                                            <span>{activeHubBgOption.label}</span>
+                                            <span className={`settings-accordion-chevron ${settingsAccordion === 'wallpaper' ? 'open' : ''}`}>▾</span>
+                                        </>
+                                    ) : (
+                                        <span className="role-pill">glass off</span>
+                                    )}
+                                </span>
+                            </button>
+                            <div className={`settings-accordion-body ${glassEnabled && settingsAccordion === 'wallpaper' ? 'open' : ''}`}>
+                                <div className="settings-accordion-inner">
+                                    <div className="settings-theme-grid">
+                                        {HUB_BG_OPTIONS.map((bg) => (
+                                            <button
+                                                key={bg.id}
+                                                type="button"
+                                                disabled={!glassEnabled}
+                                                className={`settings-theme-btn ${hubBg === bg.id ? 'settings-theme-btn-active' : ''}`}
+                                                onClick={() => {
+                                                    setHubBg(bg.id);
+                                                    localStorage.setItem('loyana_hub_bg', bg.id);
+                                                }}
+                                            >
+                                                <span
+                                                    className="theme-swatch"
+                                                    style={{ backgroundImage: `url('${bg.url}')`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                                                />
+                                                <span>{bg.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div className="settings-theme-section">
