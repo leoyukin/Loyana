@@ -247,10 +247,13 @@ export async function editRoom(req, res) {
     try {
         const roomId = Number(req.params.id);
         const name = req.body?.name;
+        const bgBlur = req.body?.bgBlur !== undefined && req.body.bgBlur !== ''
+            ? Number(req.body.bgBlur)
+            : undefined;
         const avatarUrl = req.files?.avatar?.[0] ? `/uploads/${req.files.avatar[0].filename}` : undefined;
         const bannerUrl = req.files?.banner?.[0] ? `/uploads/${req.files.banner[0].filename}` : undefined;
 
-        const room = await roomService.updateRoomDetails(req.user.id, roomId, { name, avatarUrl, bannerUrl });
+        const room = await roomService.updateRoomDetails(req.user.id, roomId, { name, avatarUrl, bannerUrl, bgBlur });
         emitToRoom(roomId, 'room:updated', room);
         return res.status(200).json({ room });
     } catch (err) {

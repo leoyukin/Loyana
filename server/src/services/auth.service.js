@@ -66,11 +66,11 @@ export async function registerUser({ email, username, password, inviteCode }) {
         role: invite.target_role,
     }).returning('id');
 
-    // Defualt profile
+    // Default profile
     await db('profiles').insert({
         user_id: userId,
         display_name: username,
-        bio: 'Loyana lounge member...',
+        bio: 'Loyana member',
     })
 
     // Mark the invite code = used(newUser)

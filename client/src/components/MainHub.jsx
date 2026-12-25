@@ -32,12 +32,20 @@ import {
     SettingsIcon,
     UserPlusIcon,
     BellIcon,
-    AlertTriangleIcon,
+    BugIcon,
     StreakFlameIcon,
     MenuIcon,
     ChatIcon,
 } from './Icons.jsx';
 import TiltCard from './TiltCard.jsx';
+import RoleBadge from './RoleBadge.jsx';
+import {
+    isSfxEnabled,
+    setSfxEnabled as persistSfxEnabled,
+    getSfxVolume,
+    setSfxVolume as persistSfxVolume,
+    playSfx,
+} from '../utils/sfx.js';
 import * as adminInput from '../api/admin.js'
 const APP_VERSION = 'v1.2';
 const DEFAULT_AVATAR_URL = '/default-avatar.svg';
@@ -64,7 +72,7 @@ const ONEKO_OPTIONS = [
     { id: 'eevee', label: 'EEVEE', swatch: '#c48b56' },
     { id: 'bunny', label: 'BUNNY', swatch: '#f0dfe6' },
     { id: 'ghost', label: 'GHOST', swatch: '#b9c6e8' },
-    { id: 'kirby', label: 'KIRBY', swatch: '#f7a8c4' },
+    { id: 'kirby', label: 'KIRBY', swatch: '#9ad9ff' },
     { id: 'vaporwave', label: 'VAPOR', swatch: '#d97be8' },
 ];
 const VALID_ONEKO_IDS = new Set(ONEKO_OPTIONS.map((o) => o.id));
@@ -92,7 +100,10 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         return VALID_HUB_BG_IDS.has(saved) ? saved : 'default';
     });
     const [glassEnabled, setGlassEnabled] = useState(() => localStorage.getItem('loyana_glass') !== 'false');
+    const [gradientEnabled, setGradientEnabled] = useState(() => localStorage.getItem('loyana_gradient') !== 'false');
     const [rainEnabled, setRainEnabled] = useState(() => localStorage.getItem('loyana_rain') === 'true');
+    const [sfxEnabled, setSfxEnabled] = useState(isSfxEnabled);
+    const [sfxVolume, setSfxVolume] = useState(getSfxVolume);
     const [onekoMode, setOnekoMode] = useState(() => {
         const saved = localStorage.getItem('loyana_oneko');
         return VALID_ONEKO_IDS.has(saved) ? saved : 'off';
@@ -125,6 +136,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const toastTimerRef = useRef(null);
     const activeDmFriendRef = useRef(null);
     const activeRoomRef = useRef(null);
+    const prevNotifCountRef = useRef(null);
 
     useEffect(() => {
         activeDmFriendRef.current = activeDmFriend;
@@ -180,6 +192,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     }, [glassEnabled]);
 
     useEffect(() => {
+        document.documentElement.dataset.gradient = gradientEnabled ? 'on' : 'off';
+        localStorage.setItem('loyana_gradient', String(gradientEnabled));
+    }, [gradientEnabled]);
+
+    useEffect(() => {
         localStorage.setItem('loyana_rain', String(rainEnabled));
     }, [rainEnabled]);
 
@@ -201,6 +218,8 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
             setRooms(roomsData.rooms);
             setRoomInvites(invitesData.invites);
             setUnreadDms(dmUnreadData.counts || {});
+            prevNotifCountRef.current =
+                (requestsData.requests?.length || 0) + (invitesData.invites?.length || 0);
         } catch {
             // 
         }
@@ -222,6 +241,12 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     }
                     setRoomInvites(invitesData.invites);
                     setUnreadDms(dmUnreadData.counts || {});
+                    const nextNotifTotal =
+                        (requestsData.requests?.length || 0) + (invitesData.invites?.length || 0);
+                    if (prevNotifCountRef.current !== null && nextNotifTotal > prevNotifCountRef.current) {
+                        playSfx('notify');
+                    }
+                    prevNotifCountRef.current = nextNotifTotal;
                 })
                 .catch(() => { });
         }
@@ -289,6 +314,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                         ? '[sticker]'
                         : '[image]';
                 showToast(`DM from @${msg.username}: ${preview}`, 'success');
+                playSfx('notify');
             }
         });
         newSocket.on('dm:thread_read', ({ friendId }) => {
@@ -510,6 +536,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     }
 
     function enterRoom(room) {
+        playSfx('join');
         setActiveRoom(room);
         window.history.replaceState(null, '', `?room=${room.id}`);
     }
@@ -724,7 +751,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     }}
                                     title="Report a Bug / Ticket"
                                 >
-                                    <AlertTriangleIcon size={16} />
+                                    <BugIcon size={16} />
                                 </button>
 
                                 <button
@@ -765,16 +792,16 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                 </button>
 
                                 {user.role === 'admin' ? (
-                                    <button
-                                        type="button"
-                                        className={`role-pill clickable rail-role-btn ${showAdminConsole ? 'icon-box-btn-active' : ''}`}
+                                    <RoleBadge
+                                        role="admin"
+                                        asButton
+                                        active={showAdminConsole}
+                                        className="rail-role-btn"
                                         onClick={() => setShowAdminConsole((prev) => !prev)}
                                         title="Toggle Admin Console"
-                                    >
-                                        admin
-                                    </button>
+                                    />
                                 ) : (
-                                    <span className="role-pill">{user.role}</span>
+                                    <RoleBadge role={user.role} />
                                 )}
                             </div>
                         </div>
@@ -825,6 +852,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                     key={room.id}
                                                     className="room-card clickable"
                                                     maxDeg={7}
+                                                    data-sfx="custom"
                                                     onClick={() => enterRoom(room)}
                                                 >
                                                     <div className="room-banner">
@@ -1066,8 +1094,9 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                 </div>
                                 <div className="settings-account-meta">
                                     <div className="room-title">{myProfile.displayName || user.username}</div>
-                                    <div className="server-telemetry">
-                                        @{user.username} · <span className="role-pill">{user.role}</span>
+                                    <div className="server-telemetry settings-account-sub">
+                                        <span>@{user.username}</span>
+                                        <RoleBadge role={user.role} />
                                     </div>
                                 </div>
                             </div>
@@ -1218,17 +1247,40 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             <div className="settings-action-list">
                                 <button
                                     type="button"
+                                    data-sfx="custom"
                                     className={`switch-mode-btn settings-action-btn ${glassEnabled ? 'icon-box-btn-active' : ''}`}
-                                    onClick={() => setGlassEnabled((prev) => !prev)}
+                                    onClick={() => {
+                                        const next = !glassEnabled;
+                                        setGlassEnabled(next);
+                                        playSfx(next ? 'toggleOn' : 'toggleOff');
+                                    }}
                                 >
                                     <span>glass effect</span>
                                     <span className="role-pill">{glassEnabled ? 'on' : 'off'}</span>
                                 </button>
                                 <button
                                     type="button"
+                                    data-sfx="custom"
+                                    className={`switch-mode-btn settings-action-btn ${gradientEnabled ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => {
+                                        const next = !gradientEnabled;
+                                        setGradientEnabled(next);
+                                        playSfx(next ? 'toggleOn' : 'toggleOff');
+                                    }}
+                                >
+                                    <span>gradients</span>
+                                    <span className="role-pill">{gradientEnabled ? 'on' : 'off'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    data-sfx="custom"
                                     disabled={!glassEnabled}
                                     className={`switch-mode-btn settings-action-btn ${glassEnabled && rainEnabled ? 'icon-box-btn-active' : ''}`}
-                                    onClick={() => setRainEnabled((prev) => !prev)}
+                                    onClick={() => {
+                                        const next = !rainEnabled;
+                                        setRainEnabled(next);
+                                        playSfx(next ? 'toggleOn' : 'toggleOff');
+                                    }}
                                     title={!glassEnabled ? 'Turn on glass effect to enable rain' : undefined}
                                 >
                                     <span>subtle rain</span>
@@ -1236,6 +1288,38 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         {!glassEnabled ? 'glass off' : rainEnabled ? 'on' : 'off'}
                                     </span>
                                 </button>
+                                <button
+                                    type="button"
+                                    data-sfx="custom"
+                                    className={`switch-mode-btn settings-action-btn ${sfxEnabled ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => {
+                                        const next = !sfxEnabled;
+                                        setSfxEnabled(next);
+                                        persistSfxEnabled(next);
+                                        if (next) playSfx('toggleOn', { force: true });
+                                    }}
+                                >
+                                    <span>ui sounds</span>
+                                    <span className="role-pill">{sfxEnabled ? 'on' : 'off'}</span>
+                                </button>
+                                {sfxEnabled && (
+                                    <label className="adjust-row settings-sfx-vol-row">
+                                        <span className="adjust-label">sfx vol</span>
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="1"
+                                            step="0.05"
+                                            value={sfxVolume}
+                                            onChange={(e) => {
+                                                const next = persistSfxVolume(Number(e.target.value));
+                                                setSfxVolume(next);
+                                            }}
+                                            onPointerUp={() => playSfx('click')}
+                                        />
+                                        <span className="adjust-val">{Math.round(sfxVolume * 100)}%</span>
+                                    </label>
+                                )}
                             </div>
                         </div>
                     </div>

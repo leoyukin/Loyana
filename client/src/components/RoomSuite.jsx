@@ -21,6 +21,7 @@ import Ps2Orbs from './Ps2Orbs.jsx';
 import MusicCapsule from './MusicCapsule.jsx';
 import YouTubeStage from './YouTubeStage.jsx';
 import TiltCard from './TiltCard.jsx';
+import { playSfx } from '../utils/sfx.js';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
 import { TvIcon, MicIcon, HeadphonesIcon, SendIcon, MouseIcon, MenuIcon, ChatIcon, MaximizeIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon, SettingsIcon, RepeatIcon, StreakFlameIcon } from './Icons.jsx';
@@ -156,6 +157,8 @@ export default function RoomSuite({
     const [hidePreview, setHidePreview] = useState(false);
     const [nekoPassword, setNekoPassword] = useState(null);
     const [roomBgUrl, setRoomBgUrl] = useState(room.bgUrl || null);
+    const [roomBgBlur, setRoomBgBlur] = useState(() => (typeof room.bgBlur === 'number' ? room.bgBlur : 10));
+    const blurSaveTimerRef = useRef(null);
     const [lightboxImage, setLightboxImage] = useState(null);
     const [myStreamKey, setMyStreamKey] = useState(room.streamKey || '');
     const [showRoomSettings, setShowRoomSettings] = useState(false);
@@ -295,6 +298,7 @@ export default function RoomSuite({
             })
             .catch(() => { });
         if (socket) {
+            let prevLiveMode = null;
             function joinRoomChannel() {
                 socket.emit('room:join', { roomId: room.id });
             }
@@ -302,6 +306,10 @@ export default function RoomSuite({
             socket.on('connect', joinRoomChannel);
             function handleRoomState(state) {
                 if (Number(state.roomId) === Number(room.id)) {
+                    if (prevLiveMode === 'idle' && state.mode && state.mode !== 'idle') {
+                        playSfx('activity');
+                    }
+                    prevLiveMode = state.mode || 'idle';
                     setLiveState(state);
                     if (state.mode !== 'neko') setNekoPassword(null);
                 }
@@ -309,6 +317,9 @@ export default function RoomSuite({
             function handleChatMessage(msg) {
                 if (Number(msg.roomId) === Number(room.id)) {
                     setMessages((prev) => [...prev, msg]);
+                    if (Number(msg.userId) !== Number(user.id)) {
+                        playSfx('receive');
+                    }
                     if (isFsActiveRef.current) {
                         const toastId = `${msg.id}-${Date.now()}`;
                         const preview = msg.content
@@ -344,7 +355,10 @@ export default function RoomSuite({
                 });
             }
             function handleRoomNotice(payload) {
-                if (payload?.message) showToast(payload.message, 'success');
+                if (payload?.message) {
+                    showToast(payload.message, 'success');
+                    playSfx('notify');
+                }
             }
             function handleRoomError(payload) {
                 if (payload?.error) showToast(payload.error, 'error');
@@ -379,6 +393,7 @@ export default function RoomSuite({
                 if (Number(payload?.id) === Number(room.id)) {
                     onRoomUpdatedRef.current?.(payload);
                     if (payload.name) setEditRoomName(payload.name);
+                    if (typeof payload.bgBlur === 'number') setRoomBgBlur(payload.bgBlur);
                 }
             }
             function handleYtState(payload) {
@@ -525,6 +540,7 @@ export default function RoomSuite({
 
     function handleToggleReaction(messageId, emoji) {
         if (!socket) return;
+        playSfx('react');
         socket.emit('chat:react', { messageId, emoji });
         setRecentReactions((prev) => {
             const next = [emoji, ...prev.filter((em) => em !== emoji)].slice(0, 6);
@@ -545,11 +561,13 @@ export default function RoomSuite({
         emitRoomTyping(false);
         const text = chatText.trim();
         if (!text || !socket) return;
+        playSfx('send');
         socket.emit('chat:send', { roomId: room.id, content: text });
         setChatText('');
     }
     function handleSendSticker(fileUrl) {
         if (!socket) return;
+        playSfx('send');
         socket.emit('chat:send', { roomId: room.id, stickerUrl: fileUrl });
         setShowStickerTray(false);
     }
@@ -675,6 +693,26 @@ export default function RoomSuite({
 
     }
 
+    useEffect(() => () => {
+        if (blurSaveTimerRef.current) clearTimeout(blurSaveTimerRef.current);
+    }, []);
+
+    function handleRoomBlurChange(nextBlur) {
+        const clamped = Math.min(24, Math.max(0, Math.round(Number(nextBlur) || 0)));
+        setRoomBgBlur(clamped);
+        if (blurSaveTimerRef.current) clearTimeout(blurSaveTimerRef.current);
+        blurSaveTimerRef.current = setTimeout(async () => {
+            try {
+                const formData = new FormData();
+                formData.append('bgBlur', String(clamped));
+                const data = await updateRoomDetails(room.id, formData);
+                onRoomUpdated?.(data.room);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }, 250);
+    }
+
     async function handleBgReset() {
         try {
             await resetRoomBackground(room.id);
@@ -721,7 +759,10 @@ export default function RoomSuite({
     return (
         <div
             className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''} ${liveState.mode !== 'idle' ? 'suite-media-live' : ''} ${pseudoFullscreen ? 'suite-pseudo-fullscreen' : ''}`}
-            style={roomBgUrl ? { '--room-bg-image': `url("${roomBgUrl}")` } : undefined}
+            style={roomBgUrl ? {
+                '--room-bg-image': `url("${roomBgUrl}")`,
+                '--glass-blur': roomBgBlur > 0 ? `blur(${roomBgBlur}px) saturate(135%)` : 'none',
+            } : undefined}
         >
             {mobileDrawer && (
                 <div className="suite-drawer-backdrop" onClick={() => setMobileDrawer(null)} />
@@ -1613,7 +1654,7 @@ export default function RoomSuite({
                                 value={chatText}
                                 onChange={(e) => handleRoomInputChange(e.target.value)}
                             />
-                            <button type="submit" className="icon-box-btn suite-send-btn" title="Send">
+                            <button type="submit" data-sfx="custom" className="icon-box-btn suite-send-btn" title="Send">
                                 <SendIcon size={16} />
                             </button>
                         </form>
@@ -1680,6 +1721,24 @@ export default function RoomSuite({
                                     </button>
                                 )}
                             </div>
+                            {isOwner && (
+                                <label
+                                    className={`adjust-row suite-blur-row ${!roomBgUrl ? 'suite-blur-disabled' : ''}`}
+                                    title={!roomBgUrl ? 'Upload a room wallpaper to adjust blur' : 'Adjust room glass blur for everyone'}
+                                >
+                                    <span className="adjust-label">bg blur</span>
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max="24"
+                                        step="1"
+                                        disabled={!roomBgUrl}
+                                        value={roomBgBlur}
+                                        onChange={(e) => handleRoomBlurChange(Number(e.target.value))}
+                                    />
+                                    <span className="adjust-val">{roomBgBlur}px</span>
+                                </label>
+                            )}
                         </div>
                         {isOwner && (
                             <form className="suite-modal-section" onSubmit={handleSaveRoomDetails}>
@@ -1959,6 +2018,7 @@ export default function RoomSuite({
                                     <button
                                         key={em}
                                         type="button"
+                                        data-sfx="custom"
                                         className="msg-react-choice"
                                         onClick={() => handleToggleReaction(msgId, em)}
                                     >
@@ -1980,6 +2040,7 @@ export default function RoomSuite({
                                         <button
                                             key={em}
                                             type="button"
+                                            data-sfx="custom"
                                             className="msg-react-choice"
                                             onClick={() => handleToggleReaction(msgId, em)}
                                         >

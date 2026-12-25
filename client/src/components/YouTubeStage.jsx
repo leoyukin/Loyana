@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playSfx } from '../utils/sfx.js';
 
 const YT_QUICK_REACTS = ['😂', '❤️', '🔥', '😭', '😮'];
 
@@ -339,6 +340,7 @@ export default function YouTubeStage({
 
     function sendReaction(emoji) {
         if (!socket) return;
+        playSfx('react');
         socket.emit('yt:react', { roomId, emoji });
     }
 
@@ -444,6 +446,7 @@ export default function YouTubeStage({
                                 <button
                                     key={em}
                                     type="button"
+                                    data-sfx="custom"
                                     className="yt-react-btn"
                                     onClick={() => sendReaction(em)}
                                     title={`Send live ${em} reaction`}

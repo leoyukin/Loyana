@@ -10,6 +10,7 @@ export default function TiltCard({
     onClick,
     title,
     type,
+    ...rest
 }) {
     const innerRef = useRef(null);
 
@@ -48,6 +49,7 @@ export default function TiltCard({
                 title={title}
                 className={`tilt-card ${className}`}
                 onClick={onClick}
+                {...rest}
             >
                 {children}
             </Tag>

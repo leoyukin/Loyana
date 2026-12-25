@@ -550,6 +550,163 @@ input[type='range']::-moz-range-thumb {
   color: var(--accent-warm);
 }
 
+/* Dedicated User Role Badges (Minimal Frosted Glass Crest) */
+.role-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  height: 20px;
+  padding: 0 0.44rem 0 0.34rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-dim);
+  background: rgba(255, 255, 255, 0.045);
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  user-select: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.18s ease, background 0.16s ease;
+}
+
+.role-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.role-badge-label {
+  display: inline-flex;
+  align-items: center;
+  transform: translateY(0.5px);
+}
+
+/* Minimalist icon-only crest medallion (used on profile cards) */
+.role-badge-icon-only {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.role-badge-icon-only[data-tip]:hover::before {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.18rem 0.42rem;
+  border-radius: 4px;
+  background: var(--bg-crust);
+  border: 1px solid var(--border-bright);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 40;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Admin — Warm Orchid-Purple Crest */
+.role-badge-admin {
+  background: rgba(196, 146, 255, 0.11);
+  border-color: rgba(208, 162, 255, 0.42);
+  color: #dfb8ff;
+  box-shadow: inset 0 1px 0 rgba(242, 226, 255, 0.2), 0 0 8px rgba(196, 146, 255, 0.14);
+}
+
+.role-badge-admin .role-badge-icon {
+  color: #e8c8ff;
+  filter: drop-shadow(0 0 4px rgba(208, 156, 255, 0.46));
+}
+
+.role-badge-admin.role-badge-active,
+.role-badge-admin.clickable:hover {
+  background: rgba(196, 146, 255, 0.18);
+  border-color: rgba(224, 186, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(248, 236, 255, 0.28), 0 0 12px rgba(196, 146, 255, 0.26);
+}
+
+/* Trusted — Warm Sky-Cobalt Spark Crest */
+.role-badge-trusted {
+  background: rgba(122, 179, 255, 0.11);
+  border-color: rgba(138, 188, 255, 0.4);
+  color: #a6ccff;
+  box-shadow: inset 0 1px 0 rgba(226, 240, 255, 0.18), 0 0 8px rgba(122, 179, 255, 0.14);
+}
+
+.role-badge-trusted .role-badge-icon {
+  color: #b8d7ff;
+  filter: drop-shadow(0 0 4px rgba(122, 179, 255, 0.44));
+}
+
+/* Member — Quiet Frosted Silver Orbital Crest */
+.role-badge-member {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--border-dim);
+  color: var(--text-muted);
+}
+
+/* Light-theme enamel accents (Sakura / Sky Mist / White Shade) */
+:root[data-theme='sakura'] .role-badge-admin,
+:root[data-theme='sky-mist'] .role-badge-admin,
+:root[data-theme='white-shade'] .role-badge-admin {
+  background: rgba(148, 92, 214, 0.12);
+  border-color: rgba(128, 74, 194, 0.36);
+  color: #5e3299;
+  box-shadow: inset 0 1px 0 rgba(252, 246, 255, 0.72);
+}
+
+:root[data-theme='sakura'] .role-badge-admin .role-badge-icon,
+:root[data-theme='sky-mist'] .role-badge-admin .role-badge-icon,
+:root[data-theme='white-shade'] .role-badge-admin .role-badge-icon {
+  color: #7642ba;
+  filter: none;
+}
+
+:root[data-theme='sakura'] .role-badge-trusted,
+:root[data-theme='sky-mist'] .role-badge-trusted,
+:root[data-theme='white-shade'] .role-badge-trusted {
+  background: rgba(74, 134, 224, 0.12);
+  border-color: rgba(56, 114, 202, 0.36);
+  color: #24539c;
+  box-shadow: inset 0 1px 0 rgba(246, 250, 255, 0.72);
+}
+
+:root[data-theme='sakura'] .role-badge-trusted .role-badge-icon,
+:root[data-theme='sky-mist'] .role-badge-trusted .role-badge-icon,
+:root[data-theme='white-shade'] .role-badge-trusted .role-badge-icon {
+  color: #2f68bf;
+  filter: none;
+}
+
+:root[data-theme='sakura'] .role-badge-member,
+:root[data-theme='sky-mist'] .role-badge-member,
+:root[data-theme='white-shade'] .role-badge-member {
+  background: rgba(42, 46, 62, 0.06);
+  border-color: rgba(42, 46, 62, 0.18);
+  color: var(--text-muted);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.settings-account-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.settings-sfx-vol-row {
+  padding: 0.18rem 0.15rem 0;
+}
+
 .retro-input {
   width: 100%;
   background: var(--bg-crust);
@@ -1186,8 +1343,18 @@ input[type='range']::-moz-range-thumb {
 }
 
 .rail-role-btn {
-  width: 100%;
-  max-width: 84px;
+  width: auto;
+}
+
+.left-rail.rail-collapsed:not(.rail-mobile-open) .rail-identity .role-badge {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.left-rail.rail-collapsed:not(.rail-mobile-open) .rail-identity .role-badge-label {
+  display: none;
 }
 
 /* Avatars & Status Rings / Dots */
@@ -2439,6 +2606,14 @@ input[type='range']::-moz-range-thumb {
   font-size: 0.68rem;
   padding: 0.28rem 0.5rem;
   color: var(--text-muted);
+}
+
+.suite-blur-row {
+  padding-top: 0.2rem;
+}
+
+.suite-blur-disabled {
+  opacity: 0.45;
 }
 
 .suite-obs-toggle-btn {
@@ -4873,6 +5048,80 @@ input[type='range']::-moz-range-thumb {
 :root[data-theme='midnight-ivy'] .macos-ctl-active {
   background: linear-gradient(135deg, rgba(126, 148, 238, 0.34) 0%, rgba(82, 102, 198, 0.24) 100%);
   box-shadow: inset 0 1px 0 rgba(196, 208, 255, 0.22);
+}
+
+/* Flat / Gradients Off — replaces multi-stop theme gradients with clean solid/translucent tokens */
+:root[data-gradient='off'] {
+  --atmo-bg: var(--bg-page);
+  --banner-grad: var(--bg-crust);
+  --hub-wallpaper-veil: linear-gradient(180deg, rgba(8, 9, 14, 0.36), rgba(8, 9, 14, 0.36));
+}
+
+:root[data-gradient='off'][data-theme='sakura'],
+:root[data-gradient='off'][data-theme='sky-mist'],
+:root[data-gradient='off'][data-theme='white-shade'] {
+  --hub-wallpaper-veil: linear-gradient(180deg, rgba(246, 248, 252, 0.32), rgba(246, 248, 252, 0.32));
+}
+
+:root[data-gradient='off'] .hub-topbar,
+:root[data-gradient='off'] .suite-col-header,
+:root[data-gradient='off'] .suite-stage-topbar,
+:root[data-gradient='off'] .rooms-window>.window-header,
+:root[data-gradient='off'] .left-rail,
+:root[data-gradient='off'] .suite-left-col,
+:root[data-gradient='off'] .suite-right-col,
+:root[data-gradient='off'] .dm-pane {
+  background: var(--bg-outer);
+  box-shadow: none;
+}
+
+:root[data-gradient='off'] .rooms-window,
+:root[data-gradient='off'] .suite-center-col,
+:root[data-gradient='off'] .inner-window,
+:root[data-gradient='off'] .tui-modal,
+:root[data-gradient='off'] .profile-popover,
+:root[data-gradient='off'] .notif-popover,
+:root[data-gradient='off'] .sticker-popover,
+:root[data-gradient='off'] .suite-settings-modal,
+:root[data-gradient='off'] .toast-banner {
+  background: var(--bg-window);
+}
+
+:root[data-gradient='off'] .suite-section,
+:root[data-gradient='off'] .suite-box,
+:root[data-gradient='off'] .suite-dock-card,
+:root[data-gradient='off'] .macos-player,
+:root[data-gradient='off'] .macos-player-mini,
+:root[data-gradient='off'] .room-card,
+:root[data-gradient='off'] .adjust-box {
+  background: var(--bg-crust);
+  box-shadow: none;
+}
+
+:root[data-gradient='off'] .room-card:hover {
+  background: var(--bg-elevated);
+}
+
+:root[data-gradient='off'] .enter-btn,
+:root[data-gradient='off'] .palette-btn-active,
+:root[data-gradient='off'] .macos-ctl-active {
+  background: var(--accent-dim-blue);
+  box-shadow: none;
+}
+
+:root[data-gradient='off'] .suite-layout:not(.suite-with-wallpaper) .suite-left-col,
+:root[data-gradient='off'] .suite-layout:not(.suite-with-wallpaper) .suite-center-col,
+:root[data-gradient='off'] .suite-layout:not(.suite-with-wallpaper) .suite-right-col,
+:root[data-gradient='off'][data-glass='off'] .hub-topbar,
+:root[data-gradient='off'][data-glass='off'] .left-rail,
+:root[data-gradient='off'][data-glass='off'] .rooms-window,
+:root[data-gradient='off'][data-glass='off'] .admin-dock,
+:root[data-gradient='off'][data-glass='off'] .dm-pane,
+:root[data-gradient='off'][data-glass='off'] .tui-modal,
+:root[data-gradient='off'][data-glass='off'] .profile-popover,
+:root[data-gradient='off'][data-glass='off'] .notif-popover,
+:root[data-gradient='off'][data-glass='off'] .toast-banner {
+  background: var(--bg-page);
 }
 
 .hub-mobile-btn {

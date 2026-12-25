@@ -147,6 +147,7 @@ export async function listUserRooms(userId) {
             avatarUrl: room.avatar_url,
             bannerUrl: room.banner_url,
             bgUrl: room.bg_url,
+            bgBlur: typeof room.bg_blur === 'number' ? room.bg_blur : 10,
             streamKey: myMember?.stream_key || null,
             createdAt: room.created_at,
             streakCount: getEffectiveStreak(room),
@@ -589,7 +590,7 @@ export async function deleteSticker(userId, stickerId) {
     return { deleted: true };
 }
 
-export async function updateRoomDetails(userId, roomId, { name, avatarUrl, bannerUrl }) {
+export async function updateRoomDetails(userId, roomId, { name, avatarUrl, bannerUrl, bgBlur }) {
     const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
 
     if (!room) {
@@ -621,6 +622,17 @@ export async function updateRoomDetails(userId, roomId, { name, avatarUrl, banne
     if (name !== undefined) updates.name = name.trim();
     if (avatarUrl !== undefined) updates.avatar_url = avatarUrl;
     if (bannerUrl !== undefined) updates.banner_url = bannerUrl;
+    if (bgBlur !== undefined) {
+        const parsedBlur = Number(bgBlur);
+        if (!Number.isFinite(parsedBlur)) {
+            await deleteOldUpload(avatarUrl);
+            await deleteOldUpload(bannerUrl);
+            const err = new Error('Blur level must be a number between 0 and 24');
+            err.status = 400;
+            throw err;
+        }
+        updates.bg_blur = Math.min(24, Math.max(0, Math.round(parsedBlur)));
+    }
     if (Object.keys(updates).length > 0) {
         await db('rooms').where({ id: roomId }).update(updates);
     }
@@ -639,7 +651,8 @@ export async function updateRoomDetails(userId, roomId, { name, avatarUrl, banne
         ownerId: updated.owner_id,
         avatarUrl: updated.avatar_url,
         bannerUrl: updated.banner_url,
-        bgUrl: updated.bg_url
+        bgUrl: updated.bg_url,
+        bgBlur: typeof updated.bg_blur === 'number' ? updated.bg_blur : 10,
     }
 
 
