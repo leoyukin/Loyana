@@ -137,9 +137,6 @@ export default function ProfileModal({ profileUser, status = 'offline', canEdit,
                             </label>
                         )}
                     </div>
-                    <div className="modal-banner-bottom">
-                        <span className="role-pill">{profileUser.role}</span>
-                    </div>
                 </div>
                 <div className="modal-body">
                     <div className="modal-identity-row">
@@ -164,17 +161,20 @@ export default function ProfileModal({ profileUser, status = 'offline', canEdit,
                             {isEditing && <input type="file" accept="image/*" onChange={handleAvatarChange} hidden />}
                         </label>
                         <div className="modal-name-box">
-                            {isEditing ? (
-                                <input
-                                    type="text"
-                                    className="retro-input"
-                                    value={displayName}
-                                    onChange={(e) => setDisplayName(e.target.value)}
-                                    placeholder="Display Name"
-                                />
-                            ) : (
-                                <div><b>{profileUser.displayName || profileUser.username}</b></div>
-                            )}
+                            <div className="modal-name-top">
+                                {isEditing ? (
+                                    <input
+                                        type="text"
+                                        className="retro-input"
+                                        value={displayName}
+                                        onChange={(e) => setDisplayName(e.target.value)}
+                                        placeholder="Display Name"
+                                    />
+                                ) : (
+                                    <div><b>{profileUser.displayName || profileUser.username}</b></div>
+                                )}
+                                <span className="role-pill modal-role-pill">{profileUser.role}</span>
+                            </div>
                             <div className="server-telemetry modal-username">@{profileUser.username}</div>
                         </div>
                     </div>

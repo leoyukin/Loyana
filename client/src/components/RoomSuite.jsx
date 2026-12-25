@@ -19,6 +19,7 @@ import useWhipStream from '../hooks/useWhipStream.js';
 import LoadingDots from './LoadingDots.jsx';
 import Ps2Orbs from './Ps2Orbs.jsx';
 import MusicCapsule from './MusicCapsule.jsx';
+import YouTubeStage from './YouTubeStage.jsx';
 import TiltCard from './TiltCard.jsx';
 import useVoiceChat from '../hooks/useVoiceChat.js';
 import useScreenShare from "../hooks/useScreenShare.js";
@@ -162,6 +163,10 @@ export default function RoomSuite({
     const [streamingMinimized, setStreamingMinimized] = useState(true);
     const [currentStreamMinimized, setCurrentStreamMinimized] = useState(false);
     const [showStreamKeyModal, setShowStreamKeyModal] = useState(false);
+    const [watchState, setWatchState] = useState(null);
+    const [showWatchInput, setShowWatchInput] = useState(false);
+    const [watchUrlDraft, setWatchUrlDraft] = useState('');
+    const [jukeboxPlaying, setJukeboxPlaying] = useState(false);
     const [revealKey, setRevealKey] = useState(false);
     const [thoughtsByUser, setThoughtsByUser] = useState(() => {
         const init = {};
@@ -376,6 +381,11 @@ export default function RoomSuite({
                     if (payload.name) setEditRoomName(payload.name);
                 }
             }
+            function handleYtState(payload) {
+                if (Number(payload?.roomId) === Number(room.id)) {
+                    setWatchState({ ...payload, receivedAt: Date.now() });
+                }
+            }
             socket.on('room:state', handleRoomState);
             socket.on('chat:message', handleChatMessage);
             socket.on('room:notice', handleRoomNotice);
@@ -387,6 +397,7 @@ export default function RoomSuite({
             socket.on('room:updated', handleRoomUpdated);
             socket.on('chat:reactions', handleChatReactions);
             socket.on('chat:typing', handleChatTyping);
+            socket.on('yt:state', handleYtState);
             return () => {
                 cancelled = true;
                 socket.emit('room:leave');
@@ -402,6 +413,7 @@ export default function RoomSuite({
                 socket.off('room:updated', handleRoomUpdated);
                 socket.off('chat:reactions', handleChatReactions);
                 socket.off('chat:typing', handleChatTyping);
+                socket.off('yt:state', handleYtState);
                 setTypingUsers([]);
                 overlayTimersRef.current.forEach((t) => clearTimeout(t));
                 overlayTimersRef.current = [];
@@ -460,6 +472,14 @@ export default function RoomSuite({
     function handleTakeControl() {
         if (!socket) return;
         socket.emit('room:take_control', { roomId: room.id });
+    }
+    function handleWatchEnqueue(e) {
+        e.preventDefault();
+        const trimmed = watchUrlDraft.trim();
+        if (!trimmed || !socket) return;
+        socket.emit('yt:enqueue', { roomId: room.id, url: trimmed });
+        setWatchUrlDraft('');
+        setShowWatchInput(false);
     }
     function emitRoomTyping(nextTyping) {
         if (!socket) return;
@@ -884,7 +904,7 @@ export default function RoomSuite({
                         <div className="suite-collapse-header">
                             <span className="suite-collapse-title">
                                 Lounge Streaming
-                                {(amIStreaming || liveState.mode === 'neko' || amIObsStreamer) && (
+                                {(amIStreaming || liveState.mode === 'neko' || amIObsStreamer || liveState.mode === 'youtube') && (
                                     <span className="role-pill role-pill-online suite-ctrl-pill">LIVE</span>
                                 )}
                             </span>
@@ -931,6 +951,33 @@ export default function RoomSuite({
                                 >
                                     {amIObsStreamer ? 'stream key (live)' : 'stream key'}
                                 </button>
+                                <button
+                                    type="button"
+                                    disabled={jukeboxPlaying && liveState.mode !== 'youtube'}
+                                    className={`switch-mode-btn suite-channel-btn ${liveState.mode === 'youtube' || (showWatchInput && !jukeboxPlaying) ? 'icon-box-btn-active' : ''}`}
+                                    onClick={() => setShowWatchInput((prev) => !prev)}
+                                    title={jukeboxPlaying ? 'Pause Jukebox before starting Watch Together' : 'Watch YouTube together in sync'}
+                                >
+                                    {liveState.mode === 'youtube'
+                                        ? 'watch together (live)'
+                                        : jukeboxPlaying
+                                            ? 'watch together (jukebox on)'
+                                            : 'watch together'}
+                                </button>
+                                {showWatchInput && !jukeboxPlaying && (
+                                    <form className="suite-yt-form" onSubmit={handleWatchEnqueue}>
+                                        <input
+                                            type="url"
+                                            className="retro-input suite-invite-input"
+                                            placeholder="paste youtube link..."
+                                            value={watchUrlDraft}
+                                            onChange={(e) => setWatchUrlDraft(e.target.value)}
+                                        />
+                                        <button type="submit" className="icon-box-btn suite-plus-btn" title="Add to Watch Together">
+                                            +
+                                        </button>
+                                    </form>
+                                )}
                             </>
                         )}
                     </div>
@@ -939,6 +986,8 @@ export default function RoomSuite({
                         socket={socket}
                         deafened={deafened}
                         showToast={showToast}
+                        disabled={liveState.mode === 'youtube'}
+                        onPlayingChange={setJukeboxPlaying}
                     />
                     {/* Bottom Hardware + Live Latency Bar */}
                     <div className="suite-dock-card">
@@ -1009,9 +1058,11 @@ export default function RoomSuite({
                                     ? `${streamStats.width >= 1800 ? '1080p' : streamStats.width >= 1200 ? '720p' : `${streamStats.height}p`} ${streamStats.fps}fps web`
                                     : liveState.mode === 'obs'
                                         ? '1080p live'
-                                        : liveState.mode === 'neko'
-                                            ? '1080p 60 neko'
-                                            : '1080p'}
+                                        : liveState.mode === 'youtube'
+                                            ? 'watch together'
+                                            : liveState.mode === 'neko'
+                                                ? '1080p 60 neko'
+                                                : '1080p'}
                         </span>
                     </div>
                     <div className="suite-stage-titles">
@@ -1038,7 +1089,7 @@ export default function RoomSuite({
                     {/* Main Browser / Stream Viewport */}
                     <div
                         ref={viewportRef}
-                        className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''} ${pseudoFullscreen ? 'suite-viewport-fullscreen' : ''}`}
+                        className={`suite-viewport ${liveState.mode !== 'idle' ? 'stage-active' : ''} ${liveState.mode === 'youtube' ? 'stage-youtube' : ''} ${pseudoFullscreen ? 'suite-viewport-fullscreen' : ''}`}
                     >
                         <div className="suite-viewport-actions">
                             {liveState.mode === 'neko' && (
@@ -1078,9 +1129,20 @@ export default function RoomSuite({
                                 <Ps2Orbs size={92} />
                                 <div className="hub-badge">no activity</div>
                                 <p className="server-telemetry">
-                                    start neko or start streaming from the left panel
+                                    start watch together, neko, or streaming from the left panel
                                 </p>
                             </div>
+                        )}
+
+                        {liveState.mode === 'youtube' && (
+                            <YouTubeStage
+                                roomId={room.id}
+                                socket={socket}
+                                user={user}
+                                watchState={watchState}
+                                volume={mediaVolume}
+                                deafened={deafened}
+                            />
                         )}
 
                         {liveState.mode === 'neko' && (

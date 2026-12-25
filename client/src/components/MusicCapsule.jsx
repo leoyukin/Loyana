@@ -52,7 +52,7 @@ function MarqueeText({ text, className }) {
     );
 }
 
-export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
+export default function MusicCapsule({ roomId, socket, deafened, showToast, disabled = false, onPlayingChange }) {
     const {
         jukebox,
         roomVolume,
@@ -69,6 +69,10 @@ export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
     const [volMode, setVolMode] = useState('my');
     const [linkInput, setLinkInput] = useState('');
     const [loadingTrack, setLoadingTrack] = useState(false);
+
+    useEffect(() => {
+        onPlayingChange?.(Boolean(jukebox.playing));
+    }, [jukebox.playing, onPlayingChange]);
 
     function handleCyclePreset() {
         const idx = PRESET_ORDER.indexOf(jukebox.preset || 'clean');
@@ -111,8 +115,11 @@ export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
     const clampedSec = Math.min(Math.round(progressSec), maxSec);
 
     return (
-        <div className="macos-jukebox-wrap">
-            {minimized ? (
+        <div
+            className={`macos-jukebox-wrap ${disabled ? 'macos-jukebox-disabled' : ''}`}
+            title={disabled ? 'Stop Watch Together to use the Jukebox' : undefined}
+        >
+            {minimized || disabled ? (
                 <div className="macos-player-mini">
                     <div className="macos-art macos-art-mini">
                         {jukebox.current?.artworkUrl ? (
@@ -123,29 +130,32 @@ export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
                     </div>
                     <MarqueeText
                         className="macos-mini-title"
-                        text={jukebox.current ? jukebox.current.title : 'jukebox'}
+                        text={disabled ? 'jukebox · disabled' : jukebox.current ? jukebox.current.title : 'jukebox'}
                     />
                     <button
                         type="button"
+                        disabled={disabled}
                         className="macos-mini-chip"
                         onClick={() => (jukebox.current ? sendAction({ type: 'toggle' }) : setShowQueue(true))}
-                        title={jukebox.current ? 'Play / Pause' : 'Open Queue'}
+                        title={disabled ? 'Disabled during Watch Together' : jukebox.current ? 'Play / Pause' : 'Open Queue'}
                     >
                         {jukebox.playing ? '❚❚' : '▶'}
                     </button>
                     <button
                         type="button"
+                        disabled={disabled}
                         className="macos-mini-chip"
                         onClick={() => setShowQueue((prev) => !prev)}
-                        title="Open Queue & Paste Link"
+                        title={disabled ? 'Disabled during Watch Together' : 'Open Queue & Paste Link'}
                     >
                         ♫ {jukebox.queue.length}
                     </button>
                     <button
                         type="button"
+                        disabled={disabled}
                         className="macos-min-btn"
                         onClick={() => setMinimized(false)}
-                        title="Expand Music Player"
+                        title={disabled ? 'Disabled during Watch Together' : 'Expand Music Player'}
                     >
                         +
                     </button>
@@ -281,7 +291,7 @@ export default function MusicCapsule({ roomId, socket, deafened, showToast }) {
                 </div>
             )}
 
-            {showQueue && createPortal(
+            {showQueue && !disabled && createPortal(
                 <div className="modal-backdrop" onClick={() => setShowQueue(false)}>
                     <div
                         className="tui-modal suite-settings-modal"
