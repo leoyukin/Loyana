@@ -35,6 +35,8 @@ async function deleteOldUpload(fileUrl) {
     }
 }
 
+
+// - 
 export async function bumpRoomStreak(roomId) {
     const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
     const { today, yesterday } = getDayStrings();

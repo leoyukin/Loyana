@@ -5,7 +5,7 @@ import AuthWindow from "./components/AuthWindow.jsx";
 import MainHub from "./components/MainHub.jsx";
 import NotFoundScreen from "./components/NotFoundScreen.jsx";
 import Ps2Orbs from "./components/Ps2Orbs.jsx";
-import { playSfx } from "./utils/sfx.js";
+import { playSfx, unlockSfx } from "./utils/sfx.js";
 
 
 function App() {
@@ -29,13 +29,19 @@ function App() {
     function handlePopState() {
       setPathname(window.location.pathname);
     }
+    function handleUnlockAudio() {
+      unlockSfx();
+    }
     function handleGlobalClick(e) {
+      unlockSfx();
       const target = e.target?.closest?.('button, a, label.clickable, .room-card, .friend-row');
       if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
       if (target.closest('[data-sfx="custom"], [data-sfx="none"]')) return;
       playSfx('click');
     }
     window.addEventListener('popstate', handlePopState);
+    document.addEventListener('touchstart', handleUnlockAudio, { passive: true });
+    document.addEventListener('pointerdown', handleUnlockAudio, { passive: true });
     document.addEventListener('click', handleGlobalClick, { passive: true });
 
     getHealth()
@@ -52,6 +58,8 @@ function App() {
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
+      document.removeEventListener('touchstart', handleUnlockAudio);
+      document.removeEventListener('pointerdown', handleUnlockAudio);
       document.removeEventListener('click', handleGlobalClick);
     };
   }, []);

@@ -338,3 +338,19 @@ Each version = a set of feature branches → merged to `main` → tagged.
 - Max file size of about 512 KB; store files under random names (never the user's filename)
 - Re-encode images with `sharp`, which removes hidden payloads and metadata and resizes to 256px
 - Limit each user to about 50 stickers
+
+---
+
+## 14. Post-v1.2 Future Ideas (Saved for Next Blueprint)
+
+### Lounge Co-op Games (`mode: 'game'`)
+- **Built-in Native Lounge Arcade (React + Canvas + Socket.IO):** Zero extra servers, mobile-friendly, inherits all Loyana themes, and can run *alongside* Jukebox lofi music:
+  - **Shared Cozy Canvas** (free-draw together + toggleable *Skribbl*-style Draw & Guess mode).
+  - **Co-op Puzzle Platformer** (*Fireboy & Watergirl* vibe — optionally using Oneko/Kirby skins!).
+  - **Chill 2P Tabletop Pack** (`chess.js` Chess, Connect 4, Wordle/Codenames Duet).
+- **Retro Console Co-op via `EmulatorJS` + WebRTC Netplay:** WebAssembly RetroArch cores (SNES / N64 / PS1 / GBA) right on Loyana's `16:9` stage using P2P WebRTC Netplay and user-provided / open-source homebrew ROMs (near-zero VPS CPU/RAM).
+
+### Symphony ↔ Loyana Cross-App Integration (Portfolio Companion Project)
+- **Symphony:** Personal Spotify-inspired music streaming web app built for portfolio & deep systems learning, with custom features beyond standard Spotify.
+- **Loyana Activity Bridge (Rich Presence API):** Authenticated API token / webhook endpoint on Loyana (`POST /api/integrations/activity` or scoped API key) so Symphony can push live *"Listening to [Track] — [Artist] on Symphony"* presence directly onto a user's Loyana profile card, left-rail status, and room slot (just like Discord's Spotify Rich Presence!).
+

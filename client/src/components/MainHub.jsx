@@ -816,7 +816,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     <input
                                         type="text"
                                         className="retro-input friend-search-input"
-                                        placeholder="search to add friends..."
+                                        placeholder="add friend..."
                                         value={friendSearch}
                                         onChange={(e) => setFriendSearch(e.target.value)}
                                     />

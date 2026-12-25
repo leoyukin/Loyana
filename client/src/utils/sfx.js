@@ -1,10 +1,11 @@
 // Lightweight Web Audio API micro-SFX synthesizer for Loyana's Y2K / PS2 lounge UI.
-// Zero external audio assets, 0ms latency, soft glass/crystal envelopes.
+// Zero external audio assets, 0ms latency, soft glass/crystal envelopes, iOS Safari unlock support.
 
 const SFX_ENABLED_KEY = 'loyana_sfx';
 const SFX_VOLUME_KEY = 'loyana_sfx_vol';
 
 let audioCtx = null;
+let unlocked = false;
 let lastClickAt = 0;
 let lastReceiveAt = 0;
 
@@ -44,17 +45,51 @@ export function setSfxVolume(vol) {
     return clamped;
 }
 
+function ensureAudioSession() {
+    if (typeof navigator !== 'undefined' && 'audioSession' in navigator) {
+        try {
+            // Allow UI SFX on iOS Safari even when the hardware silent switch is toggled on
+            if (navigator.audioSession.type === 'auto' || navigator.audioSession.type === 'ambient') {
+                navigator.audioSession.type = 'playback';
+            }
+        } catch {
+            // ignore unsupported audioSession mutations
+        }
+    }
+}
+
 function getContext() {
     if (typeof window === 'undefined') return null;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     if (!audioCtx) {
+        ensureAudioSession();
         audioCtx = new Ctx();
     }
-    if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-    }
     return audioCtx;
+}
+
+// Call from the very first touchstart/pointerdown/keydown gesture to permanently unlock iOS Safari Web Audio
+export function unlockSfx() {
+    if (unlocked && audioCtx?.state === 'running') return;
+    const ctx = getContext();
+    if (!ctx) return;
+
+    ensureAudioSession();
+    if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+    }
+
+    try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+        unlocked = true;
+    } catch {
+        // ignore unlock errors
+    }
 }
 
 function playTone(ctx, dest, {
@@ -85,7 +120,179 @@ function playTone(ctx, dest, {
     gain.connect(dest);
 
     osc.start(t0);
-    osc.stop(tEnd + 0.01);
+    osc.stop(tEnd + 0.015);
+}
+
+function renderSfx(ctx, kind, masterVol) {
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    const effectiveVol = Math.min(1, masterVol * (isCoarse ? 1.25 : 1));
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(effectiveVol, ctx.currentTime);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3600, ctx.currentTime);
+    filter.connect(master);
+    master.connect(ctx.destination);
+
+    switch (kind) {
+        case 'click':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 760,
+                endFreq: 510,
+                duration: 0.034,
+                attack: 0.003,
+                peak: 0.1,
+            });
+            break;
+
+        case 'toggleOn':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 520,
+                endFreq: 560,
+                duration: 0.038,
+                attack: 0.004,
+                peak: 0.1,
+            });
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 780,
+                endFreq: 840,
+                delay: 0.028,
+                duration: 0.068,
+                attack: 0.004,
+                peak: 0.12,
+            });
+            break;
+
+        case 'toggleOff':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 620,
+                endFreq: 560,
+                duration: 0.036,
+                attack: 0.004,
+                peak: 0.1,
+            });
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 440,
+                endFreq: 390,
+                delay: 0.028,
+                duration: 0.068,
+                attack: 0.004,
+                peak: 0.1,
+            });
+            break;
+
+        case 'send':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 400,
+                endFreq: 680,
+                duration: 0.075,
+                attack: 0.005,
+                peak: 0.14,
+            });
+            break;
+
+        case 'receive':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 659.25,
+                duration: 0.16,
+                attack: 0.006,
+                peak: 0.11,
+            });
+            playTone(ctx, filter, {
+                type: 'triangle',
+                startFreq: 987.77,
+                delay: 0.025,
+                duration: 0.17,
+                attack: 0.008,
+                peak: 0.06,
+            });
+            break;
+
+        case 'react':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 880,
+                endFreq: 1174.66,
+                duration: 0.065,
+                attack: 0.004,
+                peak: 0.11,
+            });
+            break;
+
+        case 'join':
+            playTone(ctx, filter, {
+                type: 'triangle',
+                startFreq: 587.33,
+                duration: 0.24,
+                attack: 0.012,
+                peak: 0.12,
+            });
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 880,
+                delay: 0.075,
+                duration: 0.29,
+                attack: 0.014,
+                peak: 0.12,
+            });
+            break;
+
+        case 'activity':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 523.25,
+                duration: 0.22,
+                attack: 0.01,
+                peak: 0.12,
+            });
+            playTone(ctx, filter, {
+                type: 'triangle',
+                startFreq: 783.99,
+                delay: 0.07,
+                duration: 0.24,
+                attack: 0.012,
+                peak: 0.1,
+            });
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 1046.5,
+                delay: 0.14,
+                duration: 0.34,
+                attack: 0.015,
+                peak: 0.11,
+            });
+            break;
+
+        case 'notify':
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 587.33,
+                duration: 0.13,
+                attack: 0.006,
+                peak: 0.12,
+            });
+            playTone(ctx, filter, {
+                type: 'sine',
+                startFreq: 783.99,
+                delay: 0.075,
+                duration: 0.18,
+                attack: 0.008,
+                peak: 0.11,
+            });
+            break;
+
+        default:
+            break;
+    }
 }
 
 export function playSfx(kind, { force = false } = {}) {
@@ -105,170 +312,15 @@ export function playSfx(kind, { force = false } = {}) {
     const ctx = getContext();
     if (!ctx) return;
 
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(masterVol, ctx.currentTime);
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(3400, ctx.currentTime);
-    filter.connect(master);
-    master.connect(ctx.destination);
-
-    switch (kind) {
-        case 'click':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 740,
-                endFreq: 490,
-                duration: 0.032,
-                attack: 0.003,
-                peak: 0.09,
-            });
-            break;
-
-        case 'toggleOn':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 520,
-                endFreq: 560,
-                duration: 0.038,
-                attack: 0.004,
-                peak: 0.09,
-            });
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 780,
-                endFreq: 840,
-                delay: 0.028,
-                duration: 0.065,
-                attack: 0.004,
-                peak: 0.11,
-            });
-            break;
-
-        case 'toggleOff':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 620,
-                endFreq: 560,
-                duration: 0.036,
-                attack: 0.004,
-                peak: 0.09,
-            });
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 440,
-                endFreq: 390,
-                delay: 0.028,
-                duration: 0.065,
-                attack: 0.004,
-                peak: 0.09,
-            });
-            break;
-
-        case 'send':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 380,
-                endFreq: 660,
-                duration: 0.072,
-                attack: 0.005,
-                peak: 0.13,
-            });
-            break;
-
-        case 'receive':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 659.25,
-                duration: 0.16,
-                attack: 0.006,
-                peak: 0.1,
-            });
-            playTone(ctx, filter, {
-                type: 'triangle',
-                startFreq: 987.77,
-                delay: 0.025,
-                duration: 0.17,
-                attack: 0.008,
-                peak: 0.055,
-            });
-            break;
-
-        case 'react':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 880,
-                endFreq: 1174.66,
-                duration: 0.065,
-                attack: 0.004,
-                peak: 0.1,
-            });
-            break;
-
-        case 'join':
-            playTone(ctx, filter, {
-                type: 'triangle',
-                startFreq: 587.33,
-                duration: 0.24,
-                attack: 0.012,
-                peak: 0.11,
-            });
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 880,
-                delay: 0.075,
-                duration: 0.29,
-                attack: 0.014,
-                peak: 0.11,
-            });
-            break;
-
-        case 'activity':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 523.25,
-                duration: 0.22,
-                attack: 0.01,
-                peak: 0.11,
-            });
-            playTone(ctx, filter, {
-                type: 'triangle',
-                startFreq: 783.99,
-                delay: 0.07,
-                duration: 0.24,
-                attack: 0.012,
-                peak: 0.09,
-            });
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 1046.5,
-                delay: 0.14,
-                duration: 0.34,
-                attack: 0.015,
-                peak: 0.1,
-            });
-            break;
-
-        case 'notify':
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 587.33,
-                duration: 0.13,
-                attack: 0.006,
-                peak: 0.11,
-            });
-            playTone(ctx, filter, {
-                type: 'sine',
-                startFreq: 783.99,
-                delay: 0.075,
-                duration: 0.18,
-                attack: 0.008,
-                peak: 0.1,
-            });
-            break;
-
-        default:
-            break;
+    if (ctx.state === 'suspended') {
+        // Wait for async iOS Safari / mobile resume before scheduling short tones
+        ctx.resume()
+            .then(() => {
+                if (ctx.state === 'running') renderSfx(ctx, kind, masterVol);
+            })
+            .catch(() => {});
+        return;
     }
+
+    renderSfx(ctx, kind, masterVol);
 }

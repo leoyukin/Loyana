@@ -75,7 +75,7 @@ export default function OnekoPet({ variant = 'white' }) {
         if (!el) return undefined;
 
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const touchOnly = window.matchMedia?.('(hover: none)').matches;
+        const touchOnly = window.matchMedia?.('(hover: none), (pointer: coarse)').matches;
         if (reducedMotion || touchOnly) {
             el.style.display = 'none';
             return undefined;

@@ -655,6 +655,16 @@ export default function RoomSuite({
                 // Fall back below for Safari / iOS browsers that reject div fullscreen
             }
         }
+        // On iOS Safari, <video> elements support true native fullscreen (hides Safari's URL bar on rotate)
+        const videoEl = el.querySelector('video');
+        if (videoEl && typeof videoEl.webkitEnterFullscreen === 'function') {
+            try {
+                videoEl.webkitEnterFullscreen();
+                return;
+            } catch {
+                // Fall back to CSS pseudo-fullscreen if iOS refuses native video fullscreen
+            }
+        }
         // Use CSS pseudo-fullscreen so the fullscreen chat overlay & controls stay visible on Safari/iOS.
         setPseudoFullscreen(true);
     }
