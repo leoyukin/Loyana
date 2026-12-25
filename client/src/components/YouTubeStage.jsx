@@ -94,15 +94,21 @@ export default function YouTubeStage({
     // Mount YouTube IFrame Player once for this session
     useEffect(() => {
         let destroyed = false;
+        const hostEl = mountRef.current;
 
         loadYouTubeApi().then((YT) => {
-            if (destroyed || !mountRef.current) return;
+            if (destroyed || !hostEl) return;
             const initial = watchStateRef.current;
             const initialVid = initial?.current?.videoId || '';
             const initialPos = computeTargetSec(initial);
             loadedItemIdRef.current = initial?.current?.id || null;
 
-            const player = new YT.Player(mountRef.current, {
+            const playerNode = document.createElement('div');
+            hostEl.replaceChildren(playerNode);
+
+            const player = new YT.Player(playerNode, {
+                width: '100%',
+                height: '100%',
                 videoId: initialVid || undefined,
                 playerVars: {
                     autoplay: initial?.playing ? 1 : 0,
@@ -244,6 +250,7 @@ export default function YouTubeStage({
             } catch {
                 // ignore YT teardown errors
             }
+            hostEl?.replaceChildren?.();
             playerRef.current = null;
         };
     }, [roomId, socket, user.id]);

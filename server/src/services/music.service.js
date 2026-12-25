@@ -266,8 +266,7 @@ export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
     await fs.mkdir(musicDir, { recursive: true });
     const stamp = `yt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     const outputTemplate = path.join(musicDir, `${stamp}.%(ext)s`);
-    let stdout;
-    const ytArgs = [
+    const baseArgs = [
         '--no-playlist',
         '--js-runtimes', `node:${process.execPath}`,
         '--max-filesize', maxFileSize,
@@ -278,22 +277,50 @@ export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
         '--print-json',
         '-o', outputTemplate,
     ];
-    if (process.env.YTDLP_COOKIES_FILE && fsSync.existsSync(process.env.YTDLP_COOKIES_FILE)) {
-        ytArgs.push('--cookies', process.env.YTDLP_COOKIES_FILE);
+    if (process.env.YTDLP_POT_URL) {
+        baseArgs.push('--extractor-args', `youtubepot-bgutilhttp:base_url=${process.env.YTDLP_POT_URL}`);
     }
-    ytArgs.push(resolved.target);
 
+    // Copy cookies to a per-request temp file so yt-dlp write-back never corrupts the master cookies.txt
+    let tempCookiesPath = null;
+    if (process.env.YTDLP_COOKIES_FILE && fsSync.existsSync(process.env.YTDLP_COOKIES_FILE)) {
+        tempCookiesPath = path.join(os.tmpdir(), `loyana-yt-cookies-${stamp}.txt`);
+        await fs.copyFile(process.env.YTDLP_COOKIES_FILE, tempCookiesPath);
+    }
+
+    let stdout;
     try {
-        ({ stdout } = await runFile(
-            YTDLP_BIN,
-            ytArgs,
-            { maxBuffer: 10 * 1024 * 1024 }
-        ));
+        const primaryArgs = tempCookiesPath
+            ? [...baseArgs, '--cookies', tempCookiesPath, resolved.target]
+            : [...baseArgs, resolved.target];
+        try {
+            ({ stdout } = await runFile(YTDLP_BIN, primaryArgs, { maxBuffer: 10 * 1024 * 1024 }));
+        } catch (firstErr) {
+            const firstMsg = String(firstErr.stderr || firstErr.message || '');
+            const looksLikeBotOrAuth = /sign in to confirm|not a bot|cookies/i.test(firstMsg);
+            // If cookies expired, retry once cookie-free so a PO token provider (bgutil) can take over
+            if (tempCookiesPath && looksLikeBotOrAuth) {
+                console.warn('yt-dlp cookie run rejected by YouTube; retrying cookie-free...');
+                ({ stdout } = await runFile(YTDLP_BIN, [...baseArgs, resolved.target], { maxBuffer: 10 * 1024 * 1024 }));
+            } else {
+                throw firstErr;
+            }
+        }
     } catch (err) {
-        console.error('yt-dlp failed:', err.stderr || err.message);
-        const outErr = new Error(`Could not extract audio (check link or ${maxDurationLabel} limit)`);
+        const errMsg = String(err.stderr || err.message || '');
+        console.error('yt-dlp failed:', errMsg);
+        const isBotBlock = /sign in to confirm|not a bot/i.test(errMsg);
+        const outErr = new Error(
+            isBotBlock
+                ? 'YouTube temporarily blocked server audio extraction (try again or upload audio)'
+                : `Could not extract audio (check link or ${maxDurationLabel} limit)`
+        );
         outErr.status = 400;
         throw outErr;
+    } finally {
+        if (tempCookiesPath) {
+            await fs.unlink(tempCookiesPath).catch(() => {});
+        }
     }
 
     const lastLine = stdout.trim().split('\n').pop()

@@ -4575,6 +4575,7 @@ input[type='range']::-moz-range-thumb {
   margin: 0;
   aspect-ratio: auto;
   box-shadow: none;
+  isolation: isolate;
 }
 
 .yt-stage-wrap {
@@ -4584,7 +4585,6 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   background: #06070c;
-  overflow: hidden;
 }
 
 .yt-player-shell {
@@ -4593,7 +4593,6 @@ input[type='range']::-moz-range-thumb {
   flex: 1 1 0;
   min-height: 0;
   background: #05060a;
-  transform: translateZ(0);
 }
 
 .yt-iframe-host,
@@ -5298,7 +5297,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 @media (max-width: 420px) {
-  .main_hub {
+  .hub-topbar .main_hub {
     display: none;
   }
 }
@@ -5346,5 +5345,24 @@ input[type='range']::-moz-range-thumb {
   .msg-react-popover,
   .yt-queue-drawer {
     backdrop-filter: var(--glass-blur);
+  }
+
+  /* Unprefixed backdrop-filter resets — must live here without -webkit- next to
+     them so Vite 8's CSS minifier does not strip the standard property in Chrome. */
+  .suite-layout.suite-media-live .suite-center-col,
+  .suite-layout.suite-pseudo-fullscreen .suite-center-col,
+  .suite-layout:not(.suite-with-wallpaper) .suite-left-col,
+  .suite-layout:not(.suite-with-wallpaper) .suite-center-col,
+  .suite-layout:not(.suite-with-wallpaper) .suite-right-col,
+  :root[data-glass='off'] .hub-topbar,
+  :root[data-glass='off'] .left-rail,
+  :root[data-glass='off'] .rooms-window,
+  :root[data-glass='off'] .admin-dock,
+  :root[data-glass='off'] .dm-pane,
+  :root[data-glass='off'] .tui-modal,
+  :root[data-glass='off'] .profile-popover,
+  :root[data-glass='off'] .notif-popover,
+  :root[data-glass='off'] .toast-banner {
+    backdrop-filter: none !important;
   }
 }
