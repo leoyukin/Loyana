@@ -720,7 +720,7 @@ export default function RoomSuite({
     const memberSlots = [mergedMembers[0] || user, mergedMembers[1] || null];
     return (
         <div
-            className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''} ${pseudoFullscreen ? 'suite-pseudo-fullscreen' : ''}`}
+            className={`suite-layout ${roomBgUrl ? 'suite-with-wallpaper' : ''} ${liveState.mode !== 'idle' ? 'suite-media-live' : ''} ${pseudoFullscreen ? 'suite-pseudo-fullscreen' : ''}`}
             style={roomBgUrl ? { '--room-bg-image': `url("${roomBgUrl}")` } : undefined}
         >
             {mobileDrawer && (

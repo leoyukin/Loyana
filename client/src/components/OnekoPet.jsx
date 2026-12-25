@@ -92,8 +92,11 @@ export default function OnekoPet({ variant = 'white' }) {
         let idleTime = 0;
         let idleAnimation = null;
         let idleAnimationFrame = 0;
-        let lastFrameTime = 0;
-        let rafId = null;
+        let timerId = null;
+
+        function setPosition(x, y) {
+            el.style.transform = `translate3d(${Math.round(x - 16)}px, ${Math.round(y - 16)}px, 0)`;
+        }
 
         function setSprite(name, frame) {
             const set = SPRITE_SETS[name];
@@ -177,26 +180,25 @@ export default function OnekoPet({ variant = 'white' }) {
             nekoX = Math.min(Math.max(16, nekoX), window.innerWidth - 16);
             nekoY = Math.min(Math.max(16, nekoY), window.innerHeight - 16);
 
-            el.style.left = `${nekoX - 16}px`;
-            el.style.top = `${nekoY - 16}px`;
+            setPosition(nekoX, nekoY);
         }
 
-        function onAnimationFrame(timestamp) {
-            if (!lastFrameTime) lastFrameTime = timestamp;
-            if (timestamp - lastFrameTime > 100) {
-                lastFrameTime = timestamp;
-                stepFrame();
+        function startLoop() {
+            if (!timerId) timerId = window.setInterval(stepFrame, 100);
+        }
+
+        function stopLoop() {
+            if (timerId) {
+                window.clearInterval(timerId);
+                timerId = null;
             }
-            rafId = requestAnimationFrame(onAnimationFrame);
         }
 
         function handleVisibility() {
             if (document.hidden) {
-                if (rafId) cancelAnimationFrame(rafId);
-                rafId = null;
-            } else if (!rafId) {
-                lastFrameTime = 0;
-                rafId = requestAnimationFrame(onAnimationFrame);
+                stopLoop();
+            } else {
+                startLoop();
             }
         }
 
@@ -206,19 +208,18 @@ export default function OnekoPet({ variant = 'white' }) {
         }
 
         setSprite('idle', 0);
-        el.style.left = `${nekoX - 16}px`;
-        el.style.top = `${nekoY - 16}px`;
+        setPosition(nekoX, nekoY);
 
-        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mousemove', handleMouseMove, { passive: true });
         document.addEventListener('visibilitychange', handleVisibility);
         if (!document.hidden) {
-            rafId = requestAnimationFrame(onAnimationFrame);
+            startLoop();
         }
 
         return () => {
             document.removeEventListener('mousemove', handleMouseMove);
             document.removeEventListener('visibilitychange', handleVisibility);
-            if (rafId) cancelAnimationFrame(rafId);
+            stopLoop();
         };
     }, []);
 

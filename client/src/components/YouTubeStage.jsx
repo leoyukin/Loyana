@@ -54,6 +54,7 @@ export default function YouTubeStage({
 
     const [urlDraft, setUrlDraft] = useState('');
     const [showQueue, setShowQueue] = useState(false);
+    const [hudOpen, setHudOpen] = useState(false);
     const [floatingReacts, setFloatingReacts] = useState([]);
     const reactTimersRef = useRef([]);
 
@@ -361,21 +362,20 @@ export default function YouTubeStage({
             </div>
 
             <div className="yt-cinema-bar">
-                <div className="yt-now-meta">
-                    <span className="yt-now-title" title={current?.title || 'Watch Together'}>
-                        {current ? current.title : 'Ready for next video'}
-                    </span>
-                    {current && (
-                        <span className="server-telemetry">
-                            added by @{current.addedBy}
-                            {watchState?.hostOnly ? ' · host locked' : ''}
+                <div className="yt-bar-top">
+                    <div className="yt-now-meta">
+                        <span className="yt-now-title" title={current?.title || 'Watch Together'}>
+                            {current ? current.title : 'Ready for next video'}
                         </span>
-                    )}
-                </div>
-
-                <div className="yt-cinema-controls">
-                    {current && (
-                        <>
+                        {current && (
+                            <span className="server-telemetry">
+                                added by @{current.addedBy}
+                                {watchState?.hostOnly ? ' · host locked' : ''}
+                            </span>
+                        )}
+                    </div>
+                    <div className="yt-bar-quick-mobile">
+                        {current && (
                             <button
                                 type="button"
                                 disabled={controlsLocked}
@@ -385,64 +385,92 @@ export default function YouTubeStage({
                             >
                                 {watchState.playing ? 'pause' : 'play'}
                             </button>
-                            <button
-                                type="button"
-                                disabled={controlsLocked}
-                                className="tui-mini-btn"
-                                onClick={() => sendAction('skip')}
-                                title={controlsLocked ? 'Locked to host' : 'Skip to next queued video'}
-                            >
-                                skip
-                            </button>
-                            <button
-                                type="button"
-                                className="tui-mini-btn"
-                                onClick={handleManualSync}
-                                title="Snap to exact live room timestamp"
-                            >
-                                sync
-                            </button>
-                        </>
-                    )}
-                    <div className="yt-quick-reacts">
-                        {YT_QUICK_REACTS.map((em) => (
-                            <button
-                                key={em}
-                                type="button"
-                                className="yt-react-btn"
-                                onClick={() => sendReaction(em)}
-                                title={`Send live ${em} reaction`}
-                            >
-                                {em}
-                            </button>
-                        ))}
-                    </div>
-                    {isHost && (
+                        )}
                         <button
                             type="button"
-                            className={`tui-mini-btn ${watchState.hostOnly ? 'icon-box-btn-active' : ''}`}
-                            onClick={() => sendAction('toggle_host_lock')}
-                            title={watchState.hostOnly ? 'Unlock controls for everyone' : 'Lock playback controls to host only'}
+                            className={`tui-mini-btn ${hudOpen ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setHudOpen((prev) => {
+                                if (prev) setShowQueue(false);
+                                return !prev;
+                            })}
+                            title={hudOpen ? 'Hide Watch Together controls' : 'Show Watch Together controls'}
+                            aria-expanded={hudOpen}
                         >
-                            {watchState.hostOnly ? 'locked' : 'co-ctrl'}
+                            {hudOpen ? '▴' : '▾'}
                         </button>
-                    )}
-                    <button
-                        type="button"
-                        className={`tui-mini-btn ${showQueue ? 'icon-box-btn-active' : ''}`}
-                        onClick={() => setShowQueue((prev) => !prev)}
-                    >
-                        queue ({queue.length})
-                    </button>
-                    <button
-                        type="button"
-                        disabled={controlsLocked}
-                        className="tui-mini-btn tui-danger"
-                        onClick={() => socket?.emit('yt:stop', { roomId })}
-                        title="Stop Watch Together"
-                    >
-                        stop
-                    </button>
+                    </div>
+                </div>
+
+                <div className={`yt-cinema-controls ${hudOpen ? '' : 'yt-controls-collapsed'}`}>
+                        {current && (
+                            <>
+                                <button
+                                    type="button"
+                                    disabled={controlsLocked}
+                                    className="tui-mini-btn yt-desktop-only-btn"
+                                    onClick={() => sendAction('toggle')}
+                                    title={controlsLocked ? 'Locked to host' : watchState.playing ? 'Pause for room' : 'Play for room'}
+                                >
+                                    {watchState.playing ? 'pause' : 'play'}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={controlsLocked}
+                                    className="tui-mini-btn"
+                                    onClick={() => sendAction('skip')}
+                                    title={controlsLocked ? 'Locked to host' : 'Skip to next queued video'}
+                                >
+                                    skip
+                                </button>
+                                <button
+                                    type="button"
+                                    className="tui-mini-btn"
+                                    onClick={handleManualSync}
+                                    title="Snap to exact live room timestamp"
+                                >
+                                    sync
+                                </button>
+                            </>
+                        )}
+                        <div className="yt-quick-reacts">
+                            {YT_QUICK_REACTS.map((em) => (
+                                <button
+                                    key={em}
+                                    type="button"
+                                    className="yt-react-btn"
+                                    onClick={() => sendReaction(em)}
+                                    title={`Send live ${em} reaction`}
+                                >
+                                    {em}
+                                </button>
+                            ))}
+                        </div>
+                        {isHost && (
+                            <button
+                                type="button"
+                                className={`tui-mini-btn ${watchState.hostOnly ? 'icon-box-btn-active' : ''}`}
+                                onClick={() => sendAction('toggle_host_lock')}
+                                title={watchState.hostOnly ? 'Unlock controls for everyone' : 'Lock playback controls to host only'}
+                            >
+                                {watchState.hostOnly ? 'locked' : 'co-ctrl'}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className={`tui-mini-btn ${showQueue ? 'icon-box-btn-active' : ''}`}
+                            onClick={() => setShowQueue((prev) => !prev)}
+                        >
+                            queue ({queue.length})
+                        </button>
+                        <button
+                            type="button"
+                            disabled={controlsLocked}
+                            className="tui-mini-btn tui-danger"
+                            onClick={() => socket?.emit('yt:stop', { roomId })}
+                            title="Stop Watch Together"
+                        >
+                            stop
+                        </button>
                 </div>
             </div>
 

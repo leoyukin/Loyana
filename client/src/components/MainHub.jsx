@@ -554,7 +554,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                     aria-hidden="true"
                 />
             )}
-            {glassEnabled && rainEnabled && <RainOverlay theme={palette} />}
+            {!activeRoom && glassEnabled && rainEnabled && <RainOverlay theme={palette} />}
             {onekoMode !== 'off' && <OnekoPet variant={onekoMode} />}
             {/* Top TUI Status Bar */}
             {!activeRoom && (

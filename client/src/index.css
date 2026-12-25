@@ -4054,11 +4054,14 @@ input[type='range']::-moz-range-thumb {
 
 .oneko-pet {
   position: fixed;
+  left: 0;
+  top: 0;
   width: 32px;
   height: 32px;
   background-image: url('/oneko.gif');
   image-rendering: pixelated;
   pointer-events: none;
+  will-change: transform;
   z-index: 10040;
 }
 
@@ -4558,9 +4561,20 @@ input[type='range']::-moz-range-thumb {
   cursor: not-allowed;
 }
 
+/* Disable center-column backdrop-filter during active video/iframe playback to prevent Chromium GPU blackscreens */
+.suite-layout.suite-media-live .suite-center-col {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .suite-viewport.stage-youtube {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
   aspect-ratio: auto;
-  box-shadow: 0 0 26px rgba(138, 114, 245, 0.14);
+  box-shadow: none;
 }
 
 .yt-stage-wrap {
@@ -4576,17 +4590,10 @@ input[type='range']::-moz-range-thumb {
 .yt-player-shell {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  flex: 0 0 auto;
+  flex: 1 1 0;
   min-height: 0;
   background: #05060a;
-}
-
-.suite-viewport.stage-youtube:fullscreen .yt-player-shell,
-.suite-viewport.stage-youtube:-webkit-full-screen .yt-player-shell,
-.suite-viewport.stage-youtube.suite-viewport-fullscreen .yt-player-shell {
-  aspect-ratio: auto;
-  flex: 1 1 auto;
+  transform: translateZ(0);
 }
 
 .yt-iframe-host,
@@ -4643,10 +4650,8 @@ input[type='range']::-moz-range-thumb {
   gap: 0.25rem;
   padding: 0.2rem 0.5rem;
   border-radius: 999px;
-  background: rgba(10, 12, 22, 0.72);
+  background: rgba(10, 12, 22, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   animation: yt-react-float 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -4665,8 +4670,8 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.38rem 0.6rem;
+  gap: 0.45rem;
+  padding: 0.36rem 0.6rem;
   background: var(--bg-crust);
   border-top: 1px solid var(--border-dim);
   border-radius: 0 0 var(--radius-pane) var(--radius-pane);
@@ -4674,11 +4679,27 @@ input[type='range']::-moz-range-thumb {
   flex-wrap: wrap;
 }
 
+.yt-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.yt-bar-quick-mobile {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
 .yt-now-meta {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  flex: 1 1 140px;
+  flex: 1;
 }
 
 .yt-now-title {
@@ -5150,13 +5171,62 @@ input[type='range']::-moz-range-thumb {
     padding: 0.45rem;
   }
 
-  .yt-cinema-bar {
-    padding: 0.28rem 0.42rem;
-    gap: 0.28rem;
+  .suite-viewport.stage-youtube {
+    flex: 0 1 auto;
+    height: auto;
+    max-height: 100%;
+    margin: auto 0;
   }
 
-  .yt-now-meta {
+  .suite-viewport.stage-youtube .yt-stage-wrap {
+    height: auto;
+    max-height: 100%;
+  }
+
+  .suite-viewport.stage-youtube .yt-player-shell {
+    aspect-ratio: 16 / 9;
+    flex: 0 1 auto;
+  }
+
+  .suite-viewport.stage-youtube:fullscreen,
+  .suite-viewport.stage-youtube:-webkit-full-screen,
+  .suite-viewport.stage-youtube.suite-viewport-fullscreen {
+    height: 100dvh;
+    margin: 0;
+  }
+
+  .suite-viewport.stage-youtube:fullscreen .yt-stage-wrap,
+  .suite-viewport.stage-youtube:-webkit-full-screen .yt-stage-wrap,
+  .suite-viewport.stage-youtube.suite-viewport-fullscreen .yt-stage-wrap {
+    height: 100%;
+  }
+
+  .suite-viewport.stage-youtube:fullscreen .yt-player-shell,
+  .suite-viewport.stage-youtube:-webkit-full-screen .yt-player-shell,
+  .suite-viewport.stage-youtube.suite-viewport-fullscreen .yt-player-shell {
+    aspect-ratio: auto;
+    flex: 1 1 0;
+  }
+
+  .yt-cinema-bar {
+    padding: 0.28rem 0.45rem;
+    gap: 0.3rem;
+  }
+
+  .yt-bar-top {
     flex: 1 1 100%;
+  }
+
+  .yt-bar-quick-mobile {
+    display: inline-flex;
+  }
+
+  .yt-desktop-only-btn {
+    display: none;
+  }
+
+  .yt-cinema-controls.yt-controls-collapsed {
+    display: none;
   }
 
   .yt-now-title {
