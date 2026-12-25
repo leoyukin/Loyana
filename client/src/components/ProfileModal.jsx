@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { updateProfile } from '../api/profile.js';
 import TiltCard from './TiltCard.jsx';
+import RoleBadge from './RoleBadge.jsx';
 async function cropImageFile(file, zoom, posX, posY, outW, outH) {
     if (file.type === 'image/gif') return file;
     return new Promise((resolve) => {
@@ -173,7 +174,7 @@ export default function ProfileModal({ profileUser, status = 'offline', canEdit,
                                 ) : (
                                     <div><b>{profileUser.displayName || profileUser.username}</b></div>
                                 )}
-                                <span className="role-pill modal-role-pill">{profileUser.role}</span>
+                                <RoleBadge role={profileUser.role} iconOnly className="modal-role-pill" />
                             </div>
                             <div className="server-telemetry modal-username">@{profileUser.username}</div>
                         </div>
@@ -303,7 +304,7 @@ export default function ProfileModal({ profileUser, status = 'offline', canEdit,
                             />
                         ) : (
                             <p className="modal-bio-text">
-                                {profileUser.bio || 'Cozy late-night Loyana lounge member'}
+                                {profileUser.bio || 'Loyana member'}
                             </p>
                         )}
                         <div className="modal-footer">

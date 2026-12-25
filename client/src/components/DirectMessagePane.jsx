@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getDirectMessages, uploadDmImage } from '../api/dms.js';
 import { getStickers, uploadSticker, deleteSticker } from '../api/rooms.js';
 import TiltCard from './TiltCard.jsx';
+import { playSfx } from '../utils/sfx.js';
 import { SendIcon, TrashIcon, GhostIcon, ImageIcon, StickerIcon } from './Icons.jsx';
 
 function parseSqliteDate(isoString) {
@@ -85,6 +86,7 @@ export default function DirectMessagePane({
 
             setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
             if (msg.senderId === friend.id) {
+                playSfx('receive');
                 socket.emit('dm:read', { friendId: friend.id });
             }
         }
@@ -148,12 +150,14 @@ export default function DirectMessagePane({
         emitDmTyping(false);
         const text = chatText.trim();
         if (!text || !socket) return;
+        playSfx('send');
         socket.emit('dm:send', { recipientId: friend.id, content: text });
         setChatText('');
     }
 
     function handleSendSticker(fileUrl) {
         if (!socket) return;
+        playSfx('send');
         socket.emit('dm:send', { recipientId: friend.id, stickerUrl: fileUrl });
         setShowStickerTray(false);
     }
@@ -402,7 +406,7 @@ export default function DirectMessagePane({
                             onChange={(e) => handleDmInputChange(e.target.value)}
                             onPaste={handlePaste}
                         />
-                        <button type="submit" className="icon-box-btn suite-send-btn" title="Send">
+                        <button type="submit" data-sfx="custom" className="icon-box-btn suite-send-btn" title="Send">
                             <SendIcon size={16} />
                         </button>
                     </form>

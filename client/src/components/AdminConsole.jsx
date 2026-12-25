@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import RoleBadge from './RoleBadge.jsx';
 
 export default function AdminConsole({
     currentUser,
@@ -212,7 +213,7 @@ export default function AdminConsole({
                                                 <div>
                                                     <div className="admin-code-text">
                                                         {inv.code}{' '}
-                                                        <span className="role-pill">{inv.targetRole}</span>
+                                                        <RoleBadge role={inv.targetRole} />
                                                     </div>
                                                     <div className="server-telemetry">
                                                         uses: {inv.useCount}/{inv.maxUses ?? '∞'} ·{' '}
@@ -310,7 +311,7 @@ export default function AdminConsole({
                                         <div className="admin-user-cell">
                                             <span className={`inline-dot dot-${u.status || 'offline'}`} />
                                             <span>@{u.username}</span>
-                                            <span className="role-pill">{u.role}</span>
+                                            <RoleBadge role={u.role} />
                                         </div>
                                         {u.role !== 'admin' && u.id !== currentUser?.id && (
                                             <div className="notif-actions">

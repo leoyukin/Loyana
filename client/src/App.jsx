@@ -5,6 +5,7 @@ import AuthWindow from "./components/AuthWindow.jsx";
 import MainHub from "./components/MainHub.jsx";
 import NotFoundScreen from "./components/NotFoundScreen.jsx";
 import Ps2Orbs from "./components/Ps2Orbs.jsx";
+import { playSfx } from "./utils/sfx.js";
 
 
 function App() {
@@ -22,11 +23,20 @@ function App() {
     }
     const savedGlass = localStorage.getItem('loyana_glass');
     document.documentElement.dataset.glass = savedGlass === 'false' ? 'off' : 'on';
+    const savedGradient = localStorage.getItem('loyana_gradient');
+    document.documentElement.dataset.gradient = savedGradient === 'false' ? 'off' : 'on';
 
     function handlePopState() {
       setPathname(window.location.pathname);
     }
+    function handleGlobalClick(e) {
+      const target = e.target?.closest?.('button, a, label.clickable, .room-card, .friend-row');
+      if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+      if (target.closest('[data-sfx="custom"], [data-sfx="none"]')) return;
+      playSfx('click');
+    }
     window.addEventListener('popstate', handlePopState);
+    document.addEventListener('click', handleGlobalClick, { passive: true });
 
     getHealth()
       .then((data) => {
@@ -40,7 +50,10 @@ function App() {
       .catch(() => setUser(null))
       .finally(() => setAuthChecking(false));
 
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      document.removeEventListener('click', handleGlobalClick);
+    };
   }, []);
 
   if (pathname !== '/') {
