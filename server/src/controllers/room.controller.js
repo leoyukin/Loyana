@@ -1,6 +1,6 @@
 import * as roomService from '../services/room.service.js';
 import * as musicService from '../services/music.service.js';
-import { emitToRoom } from '../socket/index.js';
+import { emitToRoom, isRoomInWatchTogether } from '../socket/index.js';
 
 export async function listRooms(req, res) {
     try {
@@ -199,6 +199,11 @@ export async function uploadRoomMusic(req, res) {
         const roomId = Number(req.params.id);
         track = musicService.buildUploadedTrack(req.file, req.user.username);
         await roomService.verifyRoomMember(req.user.id, roomId);
+        if (isRoomInWatchTogether(roomId)) {
+            const err = new Error('Stop Watch Together before using the Jukebox');
+            err.status = 409;
+            throw err;
+        }
         const jukebox = await musicService.enqueueTrack(roomId, track);
         emitToRoom(roomId, 'music:state', jukebox);
         return res.status(201).json({ jukebox });
@@ -219,6 +224,9 @@ export async function queueRoomMusicLink(req, res) {
         const roomId = Number(req.params.id);
 
         await roomService.verifyRoomMember(req.user.id, roomId);
+        if (isRoomInWatchTogether(roomId)) {
+            return res.status(409).json({ error: 'Stop Watch Together before using the Jukebox' });
+        }
 
         const track = await musicService.downloadTrackFromUrl(rawUrl, req.user.username, req.user.role);
 

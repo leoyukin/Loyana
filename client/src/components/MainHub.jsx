@@ -39,7 +39,7 @@ import {
 } from './Icons.jsx';
 import TiltCard from './TiltCard.jsx';
 import * as adminInput from '../api/admin.js'
-const APP_VERSION = 'v1.0';
+const APP_VERSION = 'v1.2';
 const DEFAULT_AVATAR_URL = '/default-avatar.svg';
 const THEME_OPTIONS = [
     { id: 'y2k', label: 'Y2K', swatch: '#9da6f7' },
@@ -55,6 +55,19 @@ const HUB_BG_OPTIONS = [
     { id: 'bg2', label: 'BG 2', url: '/hub-bg2.jpg' },
 ];
 const VALID_HUB_BG_IDS = new Set(HUB_BG_OPTIONS.map((b) => b.id));
+const ONEKO_OPTIONS = [
+    { id: 'off', label: 'OFF', swatch: 'transparent' },
+    { id: 'white', label: 'WHITE', swatch: '#f4f4f6' },
+    { id: 'maia', label: 'MAIA', swatch: '#e8a87c' },
+    { id: 'dog', label: 'DOG', swatch: '#c9a67c' },
+    { id: 'fox', label: 'FOX', swatch: '#e57c3a' },
+    { id: 'eevee', label: 'EEVEE', swatch: '#c48b56' },
+    { id: 'bunny', label: 'BUNNY', swatch: '#f0dfe6' },
+    { id: 'ghost', label: 'GHOST', swatch: '#b9c6e8' },
+    { id: 'kirby', label: 'KIRBY', swatch: '#f7a8c4' },
+    { id: 'vaporwave', label: 'VAPOR', swatch: '#d97be8' },
+];
+const VALID_ONEKO_IDS = new Set(ONEKO_OPTIONS.map((o) => o.id));
 
 export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [myProfile, setMyProfile] = useState(user);
@@ -63,6 +76,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [rooms, setRooms] = useState([]);
     const [roomInvites, setRoomInvites] = useState([]);
     const [activeCounts, setActiveCounts] = useState({});
+    const [roomActivities, setRoomActivities] = useState({});
     const [activeRoom, setActiveRoom] = useState(null);
 
     // Sidebar
@@ -81,7 +95,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const [rainEnabled, setRainEnabled] = useState(() => localStorage.getItem('loyana_rain') === 'true');
     const [onekoMode, setOnekoMode] = useState(() => {
         const saved = localStorage.getItem('loyana_oneko');
-        return saved === 'white' || saved === 'black' ? saved : 'off';
+        return VALID_ONEKO_IDS.has(saved) ? saved : 'off';
     });
 
 
@@ -250,6 +264,10 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         });
         newSocket.on('rooms:counts', (counts) => {
             if (!cancelled) setActiveCounts(counts || {});
+        });
+
+        newSocket.on('rooms:activities', (activities) => {
+            if (!cancelled) setRoomActivities(activities || {});
         });
         newSocket.on('dm:message', (msg) => {
             if (cancelled || !msg || msg.recipientId !== user.id || msg.senderId === user.id) return;
@@ -513,6 +531,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
     const myLiveStatus = getStatus(myProfile);
     const activeThemeOption = THEME_OPTIONS.find((t) => t.id === palette) || THEME_OPTIONS[0];
     const activeHubBgOption = HUB_BG_OPTIONS.find((b) => b.id === hubBg) || HUB_BG_OPTIONS[0];
+    const activeOnekoOption = ONEKO_OPTIONS.find((o) => o.id === onekoMode) || ONEKO_OPTIONS[0];
     const showHubWallpaper = !activeRoom && glassEnabled;
 
     return (
@@ -793,6 +812,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                         {rooms.map((room) => {
                                             const activeCount = activeCounts[room.id] || 0;
                                             const isRoomActive = activeCount > 0;
+                                            const liveActivity = roomActivities[room.id] || null;
                                             return (
                                                 <TiltCard
                                                     key={room.id}
@@ -833,6 +853,11 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                                                     </span>
                                                                 )}
                                                             </div>
+                                                            {liveActivity && (
+                                                                <div className="room-activity-line">
+                                                                    <span className="room-activity-text">{liveActivity.label}</span>
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </TiltCard>
@@ -1148,6 +1173,40 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                             </div>
                         </div>
                         <div className="settings-theme-section">
+                            <button
+                                type="button"
+                                className="settings-accordion-trigger"
+                                onClick={() => setSettingsAccordion((prev) => (prev === 'oneko' ? null : 'oneko'))}
+                                aria-expanded={settingsAccordion === 'oneko'}
+                            >
+                                <span className="suite-section-title">// oneko</span>
+                                <span className="settings-accordion-current">
+                                    {activeOnekoOption.id !== 'off' && (
+                                        <span className="theme-swatch" style={{ background: activeOnekoOption.swatch }} />
+                                    )}
+                                    <span>{activeOnekoOption.label}</span>
+                                    <span className={`settings-accordion-chevron ${settingsAccordion === 'oneko' ? 'open' : ''}`}>▾</span>
+                                </span>
+                            </button>
+                            <div className={`settings-accordion-body ${settingsAccordion === 'oneko' ? 'open' : ''}`}>
+                                <div className="settings-accordion-inner">
+                                    <div className="settings-theme-grid">
+                                        {ONEKO_OPTIONS.map((pet) => (
+                                            <button
+                                                key={pet.id}
+                                                type="button"
+                                                className={`settings-theme-btn ${onekoMode === pet.id ? 'settings-theme-btn-active' : ''}`}
+                                                onClick={() => setOnekoMode(pet.id)}
+                                            >
+                                                <span className="theme-swatch" style={{ background: pet.swatch }} />
+                                                <span>{pet.label}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="settings-theme-section">
                             <span className="suite-section-title">// atmosphere</span>
                             <div className="settings-action-list">
                                 <button
@@ -1169,19 +1228,6 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
                                     <span className="role-pill">
                                         {!glassEnabled ? 'glass off' : rainEnabled ? 'on' : 'off'}
                                     </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`switch-mode-btn settings-action-btn ${onekoMode !== 'off' ? 'icon-box-btn-active' : ''}`}
-                                    onClick={() =>
-                                        setOnekoMode((prev) =>
-                                            prev === 'off' ? 'white' : prev === 'white' ? 'black' : 'off'
-                                        )
-                                    }
-                                    title="Cycle mouse-following cat: off -> white -> black"
-                                >
-                                    <span>oneko</span>
-                                    <span className="role-pill">{onekoMode}</span>
                                 </button>
                             </div>
                         </div>

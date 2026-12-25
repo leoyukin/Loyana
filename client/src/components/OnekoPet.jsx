@@ -208,10 +208,24 @@ export default function OnekoPet({ variant = 'white' }) {
         };
     }, []);
 
+    const spriteMap = {
+        white: '/oneko.gif',
+        maia: '/oneko-maia.gif',
+        dog: '/oneko-dog.gif',
+        fox: '/oneko-fox.png',
+        eevee: '/oneko-eevee.png',
+        bunny: '/oneko-bunny.png',
+        ghost: '/oneko-ghost.png',
+        kirby: '/oneko-kirby.png',
+        vaporwave: '/oneko-vaporwave.gif',
+    };
+    const spriteUrl = spriteMap[variant] || '/oneko.gif';
+
     return (
         <div
             ref={elRef}
-            className={`oneko-pet ${variant === 'black' ? 'oneko-pet-black' : ''}`}
+            className="oneko-pet"
+            style={{ backgroundImage: `url('${spriteUrl}')`, backgroundSize: '256px 128px' }}
             aria-hidden="true"
         />
     );
