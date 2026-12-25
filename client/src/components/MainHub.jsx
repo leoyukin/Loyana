@@ -257,7 +257,13 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         }
 
         loadSocial();
-        const interval = setInterval(loadSocial, 8000);
+        const interval = setInterval(() => {
+            if (!document.hidden) loadSocial();
+        }, 15000);
+        function handleTabVisible() {
+            if (!document.hidden) loadSocial();
+        }
+        document.addEventListener('visibilitychange', handleTabVisible);
         const newSocket = io({ withCredentials: true });
         newSocket.on('connect', () => {
             if (!cancelled) setSocket(newSocket);
@@ -298,6 +304,7 @@ export default function MainHub({ user, healthStatus, uptime, onLogout }) {
         return () => {
             cancelled = true;
             clearInterval(interval);
+            document.removeEventListener('visibilitychange', handleTabVisible);
             newSocket.disconnect();
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         };

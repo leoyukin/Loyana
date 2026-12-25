@@ -183,11 +183,21 @@ export default function OnekoPet({ variant = 'white' }) {
 
         function onAnimationFrame(timestamp) {
             if (!lastFrameTime) lastFrameTime = timestamp;
-            if (!document.hidden && timestamp - lastFrameTime > 100) {
+            if (timestamp - lastFrameTime > 100) {
                 lastFrameTime = timestamp;
                 stepFrame();
             }
             rafId = requestAnimationFrame(onAnimationFrame);
+        }
+
+        function handleVisibility() {
+            if (document.hidden) {
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = null;
+            } else if (!rafId) {
+                lastFrameTime = 0;
+                rafId = requestAnimationFrame(onAnimationFrame);
+            }
         }
 
         function handleMouseMove(e) {
@@ -200,10 +210,14 @@ export default function OnekoPet({ variant = 'white' }) {
         el.style.top = `${nekoY - 16}px`;
 
         document.addEventListener('mousemove', handleMouseMove);
-        rafId = requestAnimationFrame(onAnimationFrame);
+        document.addEventListener('visibilitychange', handleVisibility);
+        if (!document.hidden) {
+            rafId = requestAnimationFrame(onAnimationFrame);
+        }
 
         return () => {
             document.removeEventListener('mousemove', handleMouseMove);
+            document.removeEventListener('visibilitychange', handleVisibility);
             if (rafId) cancelAnimationFrame(rafId);
         };
     }, []);
