@@ -36,7 +36,7 @@ async function deleteOldUpload(fileUrl) {
 }
 
 
-// - 
+// - Verifies if the streak is ongoing today and increments upon two senders
 export async function bumpRoomStreak(roomId) {
     const room = await db('rooms').where({ id: roomId }).whereNull('deleted_at').first();
     const { today, yesterday } = getDayStrings();
@@ -51,6 +51,7 @@ export async function bumpRoomStreak(roomId) {
 
     const startOfToday = `${today} 00:00:00`;
 
+    // - Requires two senders where the msg isn't deleted and distinct(msg not by the same person)
     const todaysSenders = await db('messages').where({ room_id: roomId, }).andWhere('created_at', '>=', startOfToday).whereNull('deleted_at').distinct('sender_id');
 
     if (todaysSenders.length < 2) {
@@ -59,13 +60,15 @@ export async function bumpRoomStreak(roomId) {
             changed: false,
         }
     }
-
+    // - Bumps if it's the next day
     const nextCount = room.streak_last_day === yesterday ? (room.streak_count || 0) + 1 : 1;
 
     await db('rooms').where({ id: roomId }).update({
         streak_count: nextCount,
         streak_last_day: today
     });
+
+
     return {
         streakCount: nextCount,
         changed: true,
@@ -73,6 +76,8 @@ export async function bumpRoomStreak(roomId) {
 
 }
 
+// - Checks if it's saved // sent, if not delete it
+// = Without the check, it leaves a broken image
 async function deleteUploadIfUnused(fileUrl) {
     if (!fileUrl) return;
     const [inStickers, inMessages, inDms] = await Promise.all([

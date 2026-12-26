@@ -14,9 +14,11 @@ const DOCKER_BIN = process.env.DOCKER_BIN || 'docker';
 let session = null;
 let dockerQueue = Promise.resolve();
 
+// - Overlapping calls don't collide
 function withDockerLock(task) {
     const next = dockerQueue.then(task, task);
-    dockerQueue = next.catch(() => {});
+    // - Swallow the rejection on the internal queue
+    dockerQueue = next.catch(() => { });
     return next;
 }
 
@@ -48,8 +50,8 @@ async function composeUpNeko(password, adminPassword) {
         await run(DOCKER_BIN, args, opts);
     } catch {
         // Recover from stale/conflicting /neko-neko-1 containers left by interrupted compose runs
-        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down', '--remove-orphans']).catch(() => {});
-        await run(DOCKER_BIN, ['rm', '-f', 'neko-neko-1']).catch(() => {});
+        await run(DOCKER_BIN, ['compose', '-f', COMPOSE_FILE, 'down', '--remove-orphans']).catch(() => { });
+        await run(DOCKER_BIN, ['rm', '-f', 'neko-neko-1']).catch(() => { });
         await run(DOCKER_BIN, args, opts);
     }
 }

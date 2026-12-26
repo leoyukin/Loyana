@@ -10,7 +10,7 @@ const ALLOWED_HOSTS = new Set([
 
 const watchRooms = new Map();
 
-
+// - Verify if it's the accepted hosts, then split or get the param for the 11 char id
 export function parseYoutubeUrl(rawUrl) {
     let parsed;
     try {
@@ -156,6 +156,7 @@ export function applyWatchAction(roomId, userId, payload) {
             return serializeWatchState(roomId);
         }
     }
+
     if (type !== 'ended') {
         if (state.hostOnly && state.hostId && Number(userId) !== Number(state.hostId)) {
             const err = new Error('Playback controls are locked to the host');

@@ -55,10 +55,12 @@ function getOrCreateJukebox(roomId) {
     return jukeboxes.get(numericId);
 }
 
+// - Slower playback
 function getRate(preset) {
     return preset === 'lofi' ? 0.93 : 1;
 }
 
+// - Stores a snapshot for late joiners that derive the live second on read
 function getLivePosition(state) {
     if (!state.current) return 0;
     if (!state.playing) return state.positionSec;
@@ -319,7 +321,7 @@ export async function downloadTrackFromUrl(rawUrl, username, role = 'member') {
         throw outErr;
     } finally {
         if (tempCookiesPath) {
-            await fs.unlink(tempCookiesPath).catch(() => {});
+            await fs.unlink(tempCookiesPath).catch(() => { });
         }
     }
 
